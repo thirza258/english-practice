@@ -555,3 +555,252 @@ class TestSession(models.Model):
     @classmethod
     def load_by_id(cls, session_id: str) -> "TestSession" | None:
         return cls.objects.filter(session_id=session_id).first()
+
+
+class LearnerProfile(models.Model):
+    """Persistent Learner Proficiency Model tracking CEFR, IELTS bands, and Bayesian skill masteries."""
+
+    session_key = models.CharField(max_length=64, unique=True, db_index=True)
+    user_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    cefr_level = models.CharField(max_length=8, default="B2", db_index=True)
+    cefr_score = models.FloatField(default=4.0)
+    ielts_overall = models.FloatField(default=6.5)
+    ielts_listening = models.FloatField(default=6.5)
+    ielts_reading = models.FloatField(default=6.5)
+    ielts_writing = models.FloatField(default=6.5)
+    ielts_speaking = models.FloatField(default=6.5)
+    target_band = models.FloatField(default=7.5)
+    target_date = models.DateField(null=True, blank=True)
+    confidence = models.CharField(max_length=16, default="Medium")
+
+    grammar_mastery = models.JSONField(default=dict, blank=True)
+    lexical_profile = models.JSONField(default=dict, blank=True)
+    writing_profile = models.JSONField(default=dict, blank=True)
+    speaking_profile = models.JSONField(default=dict, blank=True)
+    weakness_history = models.JSONField(default=list, blank=True)
+    srs_state = models.JSONField(default=dict, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    @classmethod
+    def get_or_create_for_session(cls, session_key: str) -> "LearnerProfile":
+        from .learner_model import DEFAULT_SKILLS
+
+        obj, created = cls.objects.get_or_create(session_key=session_key)
+        if created or not obj.grammar_mastery:
+            initial_mastery = {skill: 0.50 for skill in DEFAULT_SKILLS}
+            obj.grammar_mastery = initial_mastery
+            obj.save(update_fields=["grammar_mastery", "updated_at"])
+        return obj
+
+    def record_evidence(
+        self,
+        *,
+        skill: str,
+        is_correct: bool,
+        subcategory: str = "",
+        severity: str = "minor",
+        selected_answer: str = "",
+        correct_answer: str = "",
+        context_summary: str = "",
+    ) -> dict[str, Any]:
+        """Record an answer observation and perform Bayesian mastery update."""
+        from .learner_model import (
+            canonical_skill,
+            mastery_to_cefr_and_ielts,
+            update_mastery_probability,
+        )
+        from .srs import compute_next_srs_state
+
+        c_skill = canonical_skill(skill)
+        current_p = self.grammar_mastery.get(c_skill, 0.50)
+        new_p = update_mastery_probability(current_p, is_correct)
+
+        mastery_dict = dict(self.grammar_mastery)
+        mastery_dict[c_skill] = new_p
+        self.grammar_mastery = mastery_dict
+
+        # Update weakness history if incorrect
+        if not is_correct:
+            history = list(self.weakness_history)
+            history.append(
+                {
+                    "skill": c_skill,
+                    "subcategory": subcategory,
+                    "severity": severity,
+                    "timestamp": self.updated_at.isoformat() if self.updated_at else "",
+                }
+            )
+            self.weakness_history = history[-50:]
+
+        # Update SRS state for this skill
+        srs_dict = dict(self.srs_state)
+        current_srs = srs_dict.get(c_skill)
+        rating = "good" if is_correct else "again"
+        srs_dict[c_skill] = compute_next_srs_state(current_srs, rating)
+        self.srs_state = srs_dict
+
+        # Recalculate CEFR & IELTS estimates
+        metrics = mastery_to_cefr_and_ielts(
+            self.grammar_mastery,
+            self.writing_profile,
+            self.speaking_profile,
+        )
+        self.cefr_level = metrics["cefr_level"]
+        self.cefr_score = metrics["cefr_score"]
+        self.ielts_overall = metrics["ielts_overall"]
+        self.ielts_listening = metrics["ielts_listening"]
+        self.ielts_reading = metrics["ielts_reading"]
+        self.ielts_writing = metrics["ielts_writing"]
+        self.ielts_speaking = metrics["ielts_speaking"]
+
+        self.save()
+
+        # Save to evidence log
+        LearnerEvidenceLog.objects.create(
+            profile=self,
+            skill=c_skill,
+            category="grammar",
+            subcategory=subcategory,
+            is_correct=is_correct,
+            selected_answer=selected_answer,
+            correct_answer=correct_answer,
+            context_summary=context_summary,
+            severity=severity,
+        )
+
+        return {
+            "skill": c_skill,
+            "mastery": new_p,
+            "is_correct": is_correct,
+            "cefr_level": self.cefr_level,
+            "ielts_overall": self.ielts_overall,
+        }
+
+    def get_due_srs_skills(self) -> list[str]:
+        """Return list of skills currently due for review."""
+        from .srs import is_due
+
+        due = []
+        for skill, srs_data in self.srs_state.items():
+            if is_due(srs_data):
+                due.append(skill)
+        return due
+
+    def report(self) -> dict[str, Any]:
+        """Return full diagnostic report."""
+        from .learner_model import build_learner_report
+
+        return build_learner_report(
+            self.grammar_mastery,
+            self.weakness_history,
+            self.writing_profile,
+            self.speaking_profile,
+        )
+
+
+class LearnerEvidenceLog(models.Model):
+    """Detailed observation log of learner practice interactions."""
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="evidence_logs")
+    skill = models.CharField(max_length=128, db_index=True)
+    category = models.CharField(max_length=64, default="grammar")
+    subcategory = models.CharField(max_length=128, blank=True, default="")
+    is_correct = models.BooleanField(default=True)
+    selected_answer = models.TextField(blank=True, default="")
+    correct_answer = models.TextField(blank=True, default="")
+    context_summary = models.TextField(blank=True, default="")
+    severity = models.CharField(max_length=16, default="minor")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class QuestionTelemetry(models.Model):
+    """Quality and psychometric metrics for questions in the question bank."""
+
+    question_id = models.CharField(max_length=64, unique=True, db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    correct_count = models.PositiveIntegerField(default=0)
+    accuracy = models.FloatField(default=0.0)
+    empirical_difficulty = models.FloatField(default=0.5)
+    discrimination_index = models.FloatField(default=0.0)
+
+    class Meta:
+        ordering = ["-attempts"]
+
+    @classmethod
+    def record_attempt(cls, question_id: str, is_correct: bool) -> "QuestionTelemetry":
+        obj, _ = cls.objects.get_or_create(question_id=question_id)
+        obj.attempts += 1
+        if is_correct:
+            obj.correct_count += 1
+        obj.accuracy = round(obj.correct_count / max(1, obj.attempts), 3)
+        obj.empirical_difficulty = round(1.0 - obj.accuracy, 3)
+        obj.save(update_fields=["attempts", "correct_count", "accuracy", "empirical_difficulty"])
+        return obj
+
+
+class AIObservabilityLog(models.Model):
+    """Observability and cost tracing for AI pipeline calls."""
+
+    request_id = models.CharField(max_length=64, unique=True, db_index=True)
+    task = models.CharField(max_length=64)
+    model = models.CharField(max_length=128)
+    prompt_version = models.CharField(max_length=32, default="v1")
+    rubric_version = models.CharField(max_length=32, default="v1")
+    latency_ms = models.PositiveIntegerField(default=0)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    cost_estimate_usd = models.FloatField(default=0.0)
+    fallback_used = models.BooleanField(default=False)
+    status = models.CharField(max_length=32, default="success")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class VocabularyCardProgress(models.Model):
+    """User progress and spaced-repetition state for individual contextual vocabulary words."""
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="vocab_progress")
+    word = models.CharField(max_length=128, db_index=True)
+    state = models.CharField(max_length=32, default="learning")
+    srs_interval_days = models.PositiveIntegerField(default=1)
+    srs_due_date = models.DateField(null=True, blank=True)
+    review_count = models.PositiveIntegerField(default=0)
+    success_count = models.PositiveIntegerField(default=0)
+    last_example = models.TextField(blank=True, default="")
+    last_feedback = models.TextField(blank=True, default="")
+
+    class Meta:
+        unique_together = ("profile", "word")
+        ordering = ["srs_due_date", "word"]
+
+
+class SpeakingSubmission(models.Model):
+    """Recorded speaking attempt with fluency, vocabulary, and grammar evaluation."""
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="speaking_submissions", null=True, blank=True)
+    prompt_title = models.CharField(max_length=255)
+    part = models.PositiveSmallIntegerField(default=2)
+    transcript = models.TextField()
+    duration_seconds = models.FloatField(default=0.0)
+    fluency_score = models.FloatField(default=6.0)
+    lexical_score = models.FloatField(default=6.0)
+    grammar_score = models.FloatField(default=6.0)
+    pronunciation_score = models.FloatField(default=6.0)
+    overall_band = models.FloatField(default=6.0)
+    metrics = models.JSONField(default=dict)
+    feedback = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+

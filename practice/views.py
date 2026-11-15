@@ -8,12 +8,13 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .courses import COURSES
 from .daily_challenges import DAILY_ATTEMPT_KEY, challenge_for_day
 from .gamification import REWARDS_KEY, learning_day, learning_summary, record_activity
+from .models import LearnerProfile
 from .services import (
     SUPPORTED_LEVELS,
     SUPPORTED_MODES,
@@ -143,6 +144,12 @@ def _landing_context(request: HttpRequest, today=None):
     attempt = request.session.get(DAILY_ATTEMPT_KEY, {})
     checked = attempt.get("date") == today.isoformat()
     solved = today.isoformat() in request.session.get(REWARDS_KEY, {}).get("daily_solved", [])
+
+    if not request.session.session_key:
+        request.session.save()
+    profile = LearnerProfile.get_or_create_for_session(request.session.session_key)
+    learner_report = profile.report()
+
     return {
         "canonical_url": f"{CANONICAL_HOST}{reverse('practice:landing')}",
         "ielts_courses": [course for course in COURSES if course.is_ielts],
@@ -154,9 +161,13 @@ def _landing_context(request: HttpRequest, today=None):
         "daily_solved": solved,
         "daily_selected": attempt.get("answer") if checked else None,
         "daily_options": list(enumerate(challenge.question.options)),
+        "learner_profile": profile,
+        "learner_report": learner_report,
+        "due_srs_skills": profile.get_due_srs_skills(),
     }
 
 
+@ensure_csrf_cookie
 @require_http_methods(["GET", "HEAD"])
 def landing(request: HttpRequest):
     if "text/markdown" in request.headers.get("Accept", ""):
@@ -204,6 +215,7 @@ def daily_challenge(request: HttpRequest):
     return redirect(f"{reverse('practice:landing')}#daily-challenge")
 
 
+@ensure_csrf_cookie
 def test_page(request: HttpRequest):
     state = load_state(request)
     requested_level = request.GET.get("level")
@@ -238,7 +250,23 @@ def test_page(request: HttpRequest):
     )
 
 
-@csrf_exempt
+@ensure_csrf_cookie
+@require_http_methods(["GET", "HEAD"])
+def tutor_page(request: HttpRequest):
+    if not request.session.session_key:
+        request.session.save()
+    profile = LearnerProfile.get_or_create_for_session(request.session.session_key)
+    return render(
+        request,
+        "practice/tutor.html",
+        {
+            "canonical_url": f"{CANONICAL_HOST}{reverse('practice:tutor')}",
+            "profile": profile,
+            "report": profile.report(),
+        },
+    )
+
+
 @require_POST
 def start_test(request: HttpRequest):
     level = "all"
@@ -250,8 +278,12 @@ def start_test(request: HttpRequest):
     except ValueError:
         pass
 
+    if not request.session.session_key:
+        request.session.save()
+    profile = LearnerProfile.get_or_create_for_session(request.session.session_key)
+
     try:
-        state = initialise_session_state(level=level, mode=mode)
+        state = initialise_session_state(level=level, mode=mode, profile=profile)
     except ValueError as exc:
         return _error(f"Could not prepare the test: {exc}", status=503)
     save_state(request, state)
@@ -272,7 +304,6 @@ def start_test(request: HttpRequest):
     )
 
 
-@csrf_exempt
 @require_POST
 def retry_test(request: HttpRequest, test_id: str):
     level = None
@@ -290,8 +321,12 @@ def retry_test(request: HttpRequest, test_id: str):
     if not mode and existing_state:
         mode = existing_state.get("test_type") or existing_state.get("mode") or "sentence"
 
+    if not request.session.session_key:
+        request.session.save()
+    profile = LearnerProfile.get_or_create_for_session(request.session.session_key)
+
     try:
-        new_state = initialise_session_state(level=level or "all", mode=mode or "sentence")
+        new_state = initialise_session_state(level=level or "all", mode=mode or "sentence", profile=profile)
     except ValueError as exc:
         return _error(f"Could not prepare the test: {exc}", status=503)
     save_state(request, new_state)
@@ -312,13 +347,13 @@ def retry_test(request: HttpRequest, test_id: str):
     )
 
 
-@csrf_exempt
 @require_POST
 def answer_test(request: HttpRequest, test_id: str):
     state, error = _get_state_or_error(request, test_id)
     if error:
         return error
 
+    session_key = request.session.session_key
     try:
         data = _load_json(request)
         test_type = state.get("test_type") or state.get("mode") or "sentence"
@@ -326,13 +361,13 @@ def answer_test(request: HttpRequest, test_id: str):
             essay = data.get("essay")
             if not isinstance(essay, str):
                 essay = data.get("text") or data.get("response") or ""
-            result = submit_answer(state, str(essay))
+            result = submit_answer(state, str(essay), session_key=session_key)
         elif test_type == "paragraph":
             answers_payload = data.get("answers") or data.get("selected_answers") or {}
-            result = submit_answer(state, answers_payload)
+            result = submit_answer(state, answers_payload, session_key=session_key)
         else:
             selected_answer = str(data.get("selected_answer", "")).strip().upper()
-            result = submit_answer(state, selected_answer)
+            result = submit_answer(state, selected_answer, session_key=session_key)
     except ValueError as exc:
         return _error(str(exc))
 

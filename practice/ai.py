@@ -21,7 +21,7 @@ GENERATION_RETRY_DELAY_SECONDS = 1.5
 T = TypeVar("T")
 
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
-OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free")
 OPENROUTER_APP_TITLE = os.environ.get("OPENROUTER_APP_TITLE", "English Practice Diagnostic")
 OPENROUTER_REFERER = os.environ.get("OPENROUTER_REFERER")
 
@@ -33,15 +33,15 @@ if OPENROUTER_FREE_MODELS_ENV:
 else:
     DEFAULT_FREE_MODELS: list[str] = [
         "openrouter/free",
-        "google/gemma-4-26b-a4b-it:free",
         "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
         "nvidia/nemotron-3.5-lightning:free",
         "nvidia/nemotron-3.5-super-vl:free",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         "nvidia/nemotron-3-ultra-550b-a55b:free",
         "cohere/north-mini-code:free",
-        "liquid/lfm-2.5-2.6b:free",
-        "recursive/flint-v1.0:free",
+        "liquid/lfm-3-1.7b:free",
+        "inclusionai/ling-3.2-flash:free",
         "dots-studio/dots-3-note-preview:free",
     ]
 
@@ -54,25 +54,26 @@ def get_shuffled_free_models(exclude: str | None = None) -> list[str]:
 
 
 def is_credit_exhausted_error(exc: Exception) -> bool:
-    """Check if an error from OpenRouter indicates insufficient credits / credit limit."""
+    """Check if an error from OpenRouter indicates insufficient credits, rate limits, or model unavail."""
     status_code = getattr(exc, "status_code", None)
-    if status_code == 402:
+    if status_code in (402, 429, 404, 503):
         return True
     response = getattr(exc, "response", None)
-    if response is not None and getattr(response, "status_code", None) == 402:
+    if response is not None and getattr(response, "status_code", None) in (402, 429, 404, 503):
         return True
     body = getattr(exc, "body", None)
     if isinstance(body, dict):
         err = body.get("error", {})
-        if isinstance(err, dict) and err.get("code") == 402:
+        if isinstance(err, dict) and err.get("code") in (402, 429, 404, 503):
             return True
-        if "credit" in str(body).lower():
+        if "credit" in str(body).lower() or "rate" in str(body).lower():
             return True
     msg = str(exc).lower()
     return any(
         phrase in msg
         for phrase in (
             "402",
+            "429",
             "insufficient credit",
             "insufficient credits",
             "payment required",
@@ -82,8 +83,42 @@ def is_credit_exhausted_error(exc: Exception) -> bool:
             "out of credits",
             "balance is too low",
             "exceeded your current quota",
+            "rate-limited",
+            "rate limit",
+            "temporarily rate-limited",
+            "provider returned error",
         )
     )
+
+
+def log_ai_observability(
+    *,
+    task: str,
+    model: str,
+    latency_ms: int,
+    prompt_tokens: int = 0,
+    completion_tokens: int = 0,
+    fallback_used: bool = False,
+    status: str = "success",
+) -> None:
+    """Record telemetry to AIObservabilityLog."""
+    try:
+        from .models import AIObservabilityLog
+        import uuid
+
+        AIObservabilityLog.objects.create(
+            request_id=str(uuid.uuid4()),
+            task=task,
+            model=model,
+            latency_ms=latency_ms,
+            input_tokens=prompt_tokens,
+            output_tokens=completion_tokens,
+            cost_estimate_usd=0.0,
+            fallback_used=fallback_used,
+            status=status,
+        )
+    except Exception:
+        pass
 
 
 def _clean_json_content(content: str) -> str:
@@ -102,14 +137,26 @@ def _clean_json_content(content: str) -> str:
 def chat_completion_with_fallback(client: OpenAI, **kwargs: Any) -> tuple[Any, str]:
     """Execute chat completion with fallback to shuffled free models if credits are over."""
     primary_model = kwargs.get("model", OPENROUTER_MODEL)
+    start_time = time.time()
     try:
         response = client.chat.completions.create(**kwargs)
+        duration_ms = int((time.time() - start_time) * 1000)
+        usage = getattr(response, "usage", None)
+        log_ai_observability(
+            task="chat_completion",
+            model=primary_model,
+            latency_ms=duration_ms,
+            prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+            completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
+            fallback_used=False,
+            status="success",
+        )
         return response, primary_model
     except Exception as exc:
         if not is_credit_exhausted_error(exc):
             raise
         logger.warning(
-            "OpenRouter credits exhausted for model %s (%s). Falling back to shuffled free models.",
+            "OpenRouter credits exhausted or rate limited for model %s (%s). Falling back to shuffled free models.",
             primary_model,
             exc,
         )
@@ -119,7 +166,20 @@ def chat_completion_with_fallback(client: OpenAI, **kwargs: Any) -> tuple[Any, s
             try:
                 call_kwargs = dict(kwargs)
                 call_kwargs["model"] = fallback_model
+                call_kwargs["timeout"] = min(call_kwargs.get("timeout", 20), 20)
+                fb_start = time.time()
                 response = client.chat.completions.create(**call_kwargs)
+                fb_duration = int((time.time() - fb_start) * 1000)
+                usage = getattr(response, "usage", None)
+                log_ai_observability(
+                    task="chat_completion",
+                    model=fallback_model,
+                    latency_ms=fb_duration,
+                    prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+                    completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
+                    fallback_used=True,
+                    status="success",
+                )
                 logger.info(
                     "OpenRouter free model fallback succeeded with %s",
                     fallback_model,
@@ -339,6 +399,10 @@ def _validate_question(item: dict[str, Any], default_level: str = "intermediate"
         raise ValueError("AI output must include exactly four distractors.")
     if len({correct_answer, *distractors}) != 5:
         raise ValueError("AI output must contain five unique answer options.")
+    if any(d.lower() == correct_answer.lower() for d in distractors):
+        raise ValueError("Correct answer matches distractor case-insensitively.")
+    if len({d.lower() for d in distractors}) != len(distractors):
+        raise ValueError("Duplicate distractors found in options.")
 
     rule = str(item["rule"]).strip()
     explanation = str(item["explanation"]).strip()

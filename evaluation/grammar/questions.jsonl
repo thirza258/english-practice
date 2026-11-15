@@ -1,0 +1,4 @@
+{"id": "gram_01", "skill": "articles", "question": "The manager asked for [_____] advice before announcing the decision.", "correct": "some", "distractor": "an advice", "level": "intermediate"}
+{"id": "gram_02", "skill": "verb_tenses", "question": "Three weeks ago, the scientific expedition [_____] into the interior basin.", "correct": "departed", "distractor": "had departed", "level": "intermediate"}
+{"id": "gram_03", "skill": "prepositions", "question": "Policy measures should aim to [_____] environmental degradation.", "correct": "mitigate", "distractor": "mitigate against", "level": "advanced"}
+{"id": "gram_04", "skill": "conditionals", "question": "If global carbon emissions [_____] unchecked, temperatures will rise dangerously.", "correct": "remain", "distractor": "will remain", "level": "intermediate"}

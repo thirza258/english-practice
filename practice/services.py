@@ -20,8 +20,8 @@ from .writing_bank import WritingPromptBlueprint
 
 LETTERS = ["A", "B", "C", "D", "E"]
 TEST_SESSION_KEY = "english_practice_active_test"
-SUPPORTED_LEVELS = ("all", "beginner", "intermediate", "advanced", "ielts_8_9")
-SUPPORTED_MODES = ("sentence", "paragraph", "writing")
+SUPPORTED_LEVELS = ("all", "beginner", "intermediate", "advanced", "ielts_8_9", "adaptive")
+SUPPORTED_MODES = ("sentence", "paragraph", "writing", "adaptive")
 
 
 def normalize_level(level: str | None) -> str:
@@ -153,7 +153,47 @@ def _generated_blueprints(total_questions: int, level: str = "all") -> list[Ques
     return [entry.to_blueprint() for entry in sampled_entries]
 
 
-def create_test_state(total_questions: int = 10, level: str = "all") -> dict[str, Any]:
+def create_adaptive_test_state(
+    total_questions: int = 10,
+    profile: Any = None,
+) -> dict[str, Any]:
+    from .adaptive import select_adaptive_blueprints
+
+    rng = _randomizer()
+    mastery = getattr(profile, "grammar_mastery", None) if profile else None
+    due = profile.get_due_srs_skills() if profile and hasattr(profile, "get_due_srs_skills") else []
+    cefr = getattr(profile, "cefr_level", "B2") if profile else "B2"
+    selected_blueprints = select_adaptive_blueprints(
+        count=total_questions,
+        grammar_mastery=mastery,
+        due_skills=due,
+        target_cefr=cefr,
+    )
+    questions = [_build_question(blueprint, index + 1, rng) for index, blueprint in enumerate(selected_blueprints)]
+
+    return {
+        "id": uuid.uuid4().hex,
+        "test_type": "sentence",
+        "mode": "adaptive",
+        "level": cefr,
+        "total_questions": total_questions,
+        "current_index": 0,
+        "score": 0,
+        "completed": False,
+        "questions": questions,
+        "is_adaptive": True,
+    }
+
+
+def create_test_state(
+    total_questions: int = 10,
+    level: str = "all",
+    mode: str = "sentence",
+    profile: Any = None,
+) -> dict[str, Any]:
+    if mode == "adaptive" or level == "adaptive":
+        return create_adaptive_test_state(total_questions, profile=profile)
+
     rng = _randomizer()
     normalized_level = normalize_level(level)
     selected_blueprints = _generated_blueprints(total_questions, level=normalized_level)
@@ -343,12 +383,26 @@ def _build_feedback(question: dict[str, Any]) -> dict[str, Any]:
         reason_right = correct_reason
         reason_wrong = "-"
         incorrect_reason = "-"
+        contrastive = None
     else:
         headline = "Incorrect."
         reason_right = "-"
         selected_text = selected_display.split(". ", 1)[1] if ". " in selected_display else selected_display
         reason_wrong = f"{selected_text} does not fit because {rule[0].lower() + rule[1:]}"
         incorrect_reason = reason_wrong
+        from .contrastive import explain_incorrect_answer
+
+        correct_text = question.get("correct_answer_text") or (
+            correct_display.split(". ", 1)[1] if ". " in correct_display else correct_display
+        )
+        contrastive = explain_incorrect_answer(
+            question=question["question"],
+            selected_answer=selected_text,
+            correct_answer=correct_text,
+            topic=question["grammar_topic"],
+            rule=rule,
+            explanation=correct_reason,
+        )
 
     return {
         "headline": headline,
@@ -363,6 +417,7 @@ def _build_feedback(question: dict[str, Any]) -> dict[str, Any]:
         "reason_wrong": reason_wrong,
         "selected_answer_explanation": incorrect_reason,
         "sentence_explanation": question["sentence_explanation"],
+        "contrastive_feedback": contrastive,
     }
 
 
@@ -416,7 +471,7 @@ def _build_paragraph_feedback(paragraph: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
+def submit_answer(state: dict[str, Any], answer_payload: Any, session_key: str | None = None) -> dict[str, Any]:
     if state["completed"]:
         raise ValueError("This test has already been completed.")
 
@@ -448,6 +503,18 @@ def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
         task["completed"] = True
         feedback = _build_writing_feedback(task)
 
+        # Update learner writing profile if session is known
+        learner_report = None
+        if session_key:
+            try:
+                from .models import LearnerProfile
+                profile = LearnerProfile.get_or_create_for_session(session_key)
+                profile.writing_profile = task["submission"].get("bands", {})
+                profile.save(update_fields=["writing_profile", "updated_at"])
+                learner_report = profile.report()
+            except Exception:
+                pass
+
         state["current_index"] += 1
         state["completed"] = state["current_index"] >= total_tasks
 
@@ -460,6 +527,7 @@ def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
                 "total": total_tasks,
             },
             "next_question": None if state["completed"] else current_question_payload(state),
+            "learner_profile": learner_report,
         }
 
     # PARAGRAPH MODE ANSWER SUBMISSION
@@ -485,6 +553,20 @@ def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
             b["is_correct"] = selected_letter == b["correct_answer"]
             if b["is_correct"]:
                 state["score"] += 1
+
+            if session_key and b.get("topic"):
+                try:
+                    from .models import LearnerProfile
+                    profile = LearnerProfile.get_or_create_for_session(session_key)
+                    profile.record_evidence(
+                        skill=b["topic"],
+                        is_correct=b["is_correct"],
+                        selected_answer=b["selected_answer"],
+                        correct_answer=b["correct_answer"],
+                        context_summary=b.get("explanation", ""),
+                    )
+                except Exception:
+                    pass
 
         paragraph["completed"] = True
         feedback = _build_paragraph_feedback(paragraph)
@@ -526,6 +608,23 @@ def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
 
     feedback = _build_feedback(question)
 
+    learner_report = None
+    if session_key:
+        try:
+            from .models import LearnerProfile, QuestionTelemetry
+            QuestionTelemetry.record_attempt(question.get("id", ""), question["is_correct"])
+            profile = LearnerProfile.get_or_create_for_session(session_key)
+            profile.record_evidence(
+                skill=question.get("grammar_topic", "general_grammar"),
+                is_correct=question["is_correct"],
+                selected_answer=selected_label,
+                correct_answer=question["correct_answer"],
+                context_summary=question.get("question", ""),
+            )
+            learner_report = profile.report()
+        except Exception:
+            pass
+
     state["current_index"] += 1
     state["completed"] = state["current_index"] >= state["total_questions"]
 
@@ -542,6 +641,7 @@ def submit_answer(state: dict[str, Any], answer_payload: Any) -> dict[str, Any]:
             "total": state["total_questions"],
         },
         "next_question": next_question,
+        "learner_profile": learner_report,
     }
 
 
@@ -737,13 +837,19 @@ def build_results(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def initialise_session_state(level: str = "all", mode: str = "sentence") -> dict[str, Any]:
+def initialise_session_state(
+    level: str = "all",
+    mode: str = "sentence",
+    profile: Any = None,
+) -> dict[str, Any]:
     normalized_mode = normalize_mode(mode)
     if normalized_mode == "writing":
         return create_writing_test_state(level=level)
     if normalized_mode == "paragraph":
         return create_paragraph_test_state(level=level)
-    return create_test_state(level=level)
+    if normalized_mode == "adaptive" or level == "adaptive":
+        return create_adaptive_test_state(profile=profile)
+    return create_test_state(level=level, mode=mode, profile=profile)
 
 
 def save_state(request, state: dict[str, Any]) -> None:
@@ -1189,7 +1295,12 @@ def _writing_report_payload(task: dict[str, Any]) -> dict[str, Any]:
 def _build_writing_feedback(task: dict[str, Any]) -> dict[str, Any]:
     submission = task.get("submission") or {}
     band = submission.get("overall_band", 0.0)
+    lower = max(1.0, band - 0.5)
+    upper = min(9.0, band + 0.5)
     return {
-        "headline": f"Estimated IELTS band {band:.1f}",
+        "headline": f"Estimated IELTS Writing Performance: Band {band:.1f}",
+        "estimated_performance": f"{lower:.1f} – {upper:.1f}",
+        "confidence": "Medium",
+        "diagnostic_disclaimer": "Estimated IELTS Writing Performance for practice and preparation; not an official IELTS examination score.",
         **_writing_report_payload(task),
     }

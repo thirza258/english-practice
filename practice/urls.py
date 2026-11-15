@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import course_views, views
+from . import api_v1, course_views, views
 
 
 app_name = "practice"
@@ -12,6 +12,7 @@ urlpatterns = [
     path("courses/<slug:course_slug>/", course_views.course_detail, name="course-detail"),
     path("courses/<slug:course_slug>/<slug:lesson_slug>/", course_views.course_lesson, name="course-lesson"),
     path("test/", views.test_page, name="test"),
+    path("tutor/", views.tutor_page, name="tutor"),
     path("privacy/", views.privacy_policy, name="privacy-policy"),
     path("terms/", views.terms_of_service, name="terms-of-service"),
     path("robots.txt", views.robots_txt, name="robots-txt"),
@@ -38,4 +39,16 @@ urlpatterns = [
     path("api/tests/<str:test_id>/retry/", views.retry_test, name="test-retry"),
     path("api/vocabulary/sample/", views.vocabulary_sample, name="vocabulary-sample"),
     path("api/vocabulary/lookup/", views.vocabulary_lookup, name="vocabulary-lookup"),
+    # API v1
+    path("api/v1/learner/profile/", api_v1.learner_profile_api, name="api-v1-learner-profile"),
+    path("api/v1/learner/reviews/", api_v1.learner_reviews_api, name="api-v1-learner-reviews"),
+    path("api/v1/learner/record-review/", api_v1.record_skill_review_api, name="api-v1-record-review"),
+    path("api/v1/assessments/start/", api_v1.assessment_start_api, name="api-v1-assessment-start"),
+    path("api/v1/assessments/diagnostic/", api_v1.diagnostic_assessment_api, name="api-v1-diagnostic"),
+    path("api/v1/questions/contrastive/", api_v1.contrastive_explanation_api, name="api-v1-contrastive"),
+    path("api/v1/speaking/evaluate/", api_v1.speaking_evaluate_api, name="api-v1-speaking-evaluate"),
+    path("api/v1/vocabulary/cards/", api_v1.vocabulary_cards_api, name="api-v1-vocabulary-cards"),
+    path("api/v1/vocabulary/submit-example/", api_v1.vocabulary_sentence_evaluate_api, name="api-v1-vocabulary-evaluate"),
+    path("api/v1/tutor/chat/", api_v1.tutor_chat_api, name="api-v1-tutor-chat"),
+    path("api/v1/learning-plan/", api_v1.learning_plan_api, name="api-v1-learning-plan"),
 ]

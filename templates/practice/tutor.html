@@ -1,0 +1,192 @@
+{% extends "practice/base.html" %}
+{% load static %}
+
+{% block title %}AI Tutor | Intelligent English & IELTS Coach{% endblock %}
+{% block meta_description %}Your personal adaptive English and IELTS tutor. Grounded in your actual mistake history with minimal contrast pairs and guided explanations.{% endblock %}
+
+{% block content %}
+<div class="page-shell tutor-page" style="max-width: 1000px; margin: 32px auto; padding: 0 16px;">
+  <header style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <a href="{% url 'practice:landing' %}" style="text-decoration: none; color: #2563eb; font-weight: 600; font-size: 0.9rem;">← Back to Dashboard</a>
+      <h1 style="font-size: 2rem; font-weight: 800; margin: 8px 0 4px 0; color: #0f172a;">Personal AI English Tutor</h1>
+      <p style="color: #64748b; margin: 0; font-size: 0.95rem;">Grounded in your longitudinal error history &amp; Bayesian mastery profile.</p>
+    </div>
+    <div style="background: #f1f5f9; padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 0.9rem; color: #334155;">
+      Estimated Band: <strong>{{ report.ielts_estimate|default:"6.5 – 7.0" }}</strong> · CEFR <strong>{{ report.cefr_level|default:"B2" }}</strong>
+    </div>
+  </header>
+
+  <div style="display: grid; grid-template-columns: 280px 1fr; gap: 24px;">
+    <!-- Structured Learner Memory Sidebar -->
+    <aside style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; height: fit-content;">
+      <h3 style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
+        🧠 Tutor Memory State
+      </h3>
+
+      <div style="margin-bottom: 14px;">
+        <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.05em;">Current Priority</span>
+        <div style="margin-top: 4px; font-weight: 700; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; font-size: 0.88rem;">
+          {{ report.critical_weakness|default:"Articles & Relative Clauses" }}
+        </div>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.05em;">Recommended Sequence</span>
+        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #334155; line-height: 1.4;">
+          {{ report.recommended_next|default:"Relative Clauses → Concessive Clauses → Task 2" }}
+        </p>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.05em;">Weak Skills Under Training</span>
+        <ul style="margin: 6px 0 0 0; padding-left: 18px; font-size: 0.85rem; color: #475569;">
+          {% for skill in report.weak_skills %}
+            <li>{{ skill }}</li>
+          {% empty %}
+            <li>Articles (a/an vs the)</li>
+            <li>Past Perfect reference</li>
+            <li>Conditionals (inversion)</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div>
+        <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.05em;">Mastery Distribution</span>
+        <div style="margin-top: 8px;">
+          {% for skill, pct in report.mastery_breakdown.items %}
+            <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 2px; color: #475569;">
+              <span>{{ skill }}</span>
+              <strong>{{ pct }}%</strong>
+            </div>
+            <div style="height: 4px; background: #e2e8f0; border-radius: 2px; margin-bottom: 8px; overflow: hidden;">
+              <div style="height: 100%; width: {{ pct }}%; background: #3b82f6;"></div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Tutor Chat Console -->
+    <main style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; height: 650px;">
+      <!-- Chat Message Thread -->
+      <div id="tutorMessages" style="flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;">
+        <div style="background: #f8fafc; border-left: 4px solid #3b82f6; padding: 14px 18px; border-radius: 8px; font-size: 0.95rem; line-height: 1.5; color: #1e293b;">
+          <strong>Hello! I am your AI IELTS &amp; English Coach.</strong><br>
+          I have reviewed your practice profile. You are currently around <strong>Band {{ report.ielts_overall|default:"6.5" }} (CEFR {{ report.cefr_level|default:"B2" }})</strong>.
+          I noticed your biggest current gap is around <em>{{ report.critical_weakness|default:"Articles and complex clause architecture" }}</em>.<br><br>
+          Ask me any English concept, explain a misconception, or try one of the prompt chips below!
+        </div>
+      </div>
+
+      <!-- Quick Prompt Chips -->
+      <div style="padding: 10px 16px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: 8px; overflow-x: auto;">
+        <button type="button" class="quick-chip" data-msg="I don't understand when to use present perfect vs simple past." style="white-space: nowrap; font-size: 0.8rem; background: #ffffff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 16px; cursor: pointer;">
+          Present perfect vs Simple past
+        </button>
+        <button type="button" class="quick-chip" data-msg="Why is 'mitigate against climate change' considered wrong?" style="white-space: nowrap; font-size: 0.8rem; background: #ffffff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 16px; cursor: pointer;">
+          Why 'mitigate against' is wrong
+        </button>
+        <button type="button" class="quick-chip" data-msg="How do I use non-defining relative clauses in IELTS Task 2?" style="white-space: nowrap; font-size: 0.8rem; background: #ffffff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 16px; cursor: pointer;">
+          Non-defining relative clauses
+        </button>
+      </div>
+
+      <!-- Message Input Form -->
+      <form id="tutorForm" style="display: flex; padding: 16px; border-top: 1px solid #e2e8f0; background: #ffffff; gap: 12px;">
+        <input type="text" id="tutorInput" placeholder="Ask your question (e.g. 'Why was my answer wrong?')" style="flex: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; outline: none;">
+        <button type="submit" id="tutorSubmitBtn" style="background: #2563eb; color: #ffffff; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; cursor: pointer;">
+          Send →
+        </button>
+      </form>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const form = document.getElementById("tutorForm");
+  const input = document.getElementById("tutorInput");
+  const messages = document.getElementById("tutorMessages");
+  const submitBtn = document.getElementById("tutorSubmitBtn");
+  const history = [];
+
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) return meta.content;
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  function appendMessage(sender, text, isAi = false) {
+    const div = document.createElement("div");
+    div.style.padding = "12px 16px";
+    div.style.borderRadius = "8px";
+    div.style.fontSize = "0.95rem";
+    div.style.lineHeight = "1.5";
+    div.style.maxWidth = "85%";
+    div.style.whiteSpace = "pre-wrap";
+
+    if (isAi) {
+      div.style.background = "#f1f5f9";
+      div.style.color = "#0f172a";
+      div.style.alignSelf = "flex-start";
+      div.style.border = "1px solid #e2e8f0";
+    } else {
+      div.style.background = "#2563eb";
+      div.style.color = "#ffffff";
+      div.style.alignSelf = "flex-end";
+    }
+
+    div.textContent = text;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function sendMessage(msg) {
+    if (!msg.trim()) return;
+    appendMessage("User", msg, false);
+    history.push({ role: "user", content: msg });
+    input.value = "";
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Thinking...";
+
+    try {
+      const res = await fetch("/api/v1/tutor/chat/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken(),
+        },
+        body: JSON.stringify({ message: msg, history: history }),
+      });
+      const data = await res.json();
+      if (data.ok && data.reply) {
+        appendMessage("Coach", data.reply, true);
+        history.push({ role: "assistant", content: data.reply });
+      } else {
+        appendMessage("Coach", "Sorry, I had trouble processing that question: " + (data.error || "Unknown error"), true);
+      }
+    } catch (err) {
+      appendMessage("Coach", "Network error communicating with the coach.", true);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send →";
+    }
+  }
+
+  form.addEventListener("submit", function(e) {
+    e.preventDefault();
+    sendMessage(input.value);
+  });
+
+  document.querySelectorAll(".quick-chip").forEach(btn => {
+    btn.addEventListener("click", function() {
+      sendMessage(this.dataset.msg);
+    });
+  });
+});
+</script>
+{% endblock %}

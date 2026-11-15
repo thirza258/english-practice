@@ -3084,3 +3084,239 @@ button:disabled {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* CONTRASTIVE MISCONCEPTION & LEARNER PROFICIENCY STYLES                     */
+/* -------------------------------------------------------------------------- */
+
+.contrastive-card {
+  margin-top: 18px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(245, 158, 11, 0.02));
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 10px;
+}
+
+.contrastive-head {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #d97706;
+  margin: 0 0 8px 0;
+}
+
+.contrastive-body {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+.contrastive-pairs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 600px) {
+  .contrastive-pairs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.contrastive-item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.contrastive-item.is-incorrect {
+  background: rgba(239, 68, 68, 0.1);
+  border-left: 4px solid #ef4444;
+  color: #991b1b;
+}
+
+.contrastive-item.is-correct {
+  background: rgba(16, 185, 129, 0.1);
+  border-left: 4px solid #10b981;
+  color: #065f46;
+}
+
+.contrastive-ref {
+  font-size: 0.88rem;
+  color: #4b5563;
+  margin: 6px 0 12px 0;
+  font-style: italic;
+}
+
+.contrastive-followup {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px dashed rgba(245, 158, 11, 0.5);
+  border-radius: 8px;
+}
+
+.followup-badge {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #b45309;
+  margin-bottom: 6px;
+}
+
+.followup-q {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.followup-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px 0;
+}
+
+.followup-list li {
+  padding: 4px 0;
+  font-size: 0.9rem;
+  color: #374151;
+}
+
+.followup-key {
+  font-size: 0.85rem;
+  color: #059669;
+  margin: 0;
+}
+
+.report-disclaimer {
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: #f3f4f6;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+/* Learner Profile Dashboard on Landing */
+.dashboard-hero {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #ffffff;
+  padding: 32px 24px;
+  border-radius: 16px;
+  margin-bottom: 32px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.dashboard-hero-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dashboard-greeting {
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.dashboard-subgreeting {
+  font-size: 0.95rem;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.dashboard-badge-pill {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 860px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dashboard-stat-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 18px 20px;
+  border-radius: 12px;
+}
+
+.dashboard-stat-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  color: #94a3b8;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.dashboard-stat-val {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.dashboard-priority-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(245, 158, 11, 0.05));
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  padding: 18px 20px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dashboard-priority-btn {
+  display: inline-block;
+  margin-top: 12px;
+  background: #f59e0b;
+  color: #0f172a;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.mastery-progress-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}
+
+.mastery-progress-bar {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.mastery-progress-fill {
+  height: 100%;
+  background: #38bdf8;
+  border-radius: 3px;
+}
+
+

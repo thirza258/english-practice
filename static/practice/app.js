@@ -137,13 +137,28 @@
     els.errorBanner.classList.add("hidden");
   }
 
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) {
+      return meta.content;
+    }
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
   async function requestJson(url, options = {}) {
+    const csrfToken = getCsrfToken();
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(options.headers || {}),
+    };
+    if (csrfToken && !headers["X-CSRFToken"]) {
+      headers["X-CSRFToken"] = csrfToken;
+    }
+
     const response = await fetch(url, {
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        ...(options.headers || {}),
-      },
+      headers,
       ...options,
     });
 
@@ -750,13 +765,19 @@
             <span class="band-scale">/ 9.0</span>
           </div>
           <div class="band-hero-copy">
-            <p class="eyebrow">Estimated IELTS band</p>
+            <p class="eyebrow">${escapeHtml(report.headline || "Estimated IELTS Writing Performance")}</p>
             <h3>${escapeHtml(report.title || "Writing report")}</h3>
             <div class="report-meta">
               <span class="report-meta-item">${escapeHtml(
                 byExaminer ? "Examiner review + local analysis" : "Local analysis only",
               )}</span>
+              <span class="report-meta-item">Confidence: ${escapeHtml(report.confidence || "Medium")}</span>
+              ${report.estimated_performance ? `<span class="report-meta-item">Range: ${escapeHtml(report.estimated_performance)}</span>` : ""}
               <span class="report-meta-item">${escapeHtml(metrics.analyzer || "regex")}</span>
+              ${usageLine}
+            </div>
+          </div>
+        </div>
               ${usageLine}
             </div>
           </div>
@@ -906,6 +927,36 @@
     const reasonRight = feedback.reason_right || (isCorrect ? feedback.explanation : "-");
     const reasonWrong = feedback.reason_wrong || (!isCorrect ? (feedback.selected_answer_explanation || (feedback.rule ? `${(feedback.selected_answer || "").split(". ")[1] || feedback.selected_answer} does not fit because ${feedback.rule[0].toLowerCase() + feedback.rule.slice(1)}` : "-")) : "-");
 
+    let contrastiveHtml = "";
+    if (feedback.contrastive_feedback) {
+      const c = feedback.contrastive_feedback;
+      contrastiveHtml = `
+        <div class="contrastive-card">
+          <h4 class="contrastive-head">💡 Why was this wrong?</h4>
+          <p class="contrastive-body">${escapeHtml(c.why || "")}</p>
+          <div class="contrastive-pairs-grid">
+            <div class="contrastive-item is-incorrect">${escapeHtml(c.incorrect_sentence || "")}</div>
+            <div class="contrastive-item is-correct">${escapeHtml(c.correct_sentence || "")}</div>
+          </div>
+          ${c.contrast_sentence ? `<p class="contrastive-ref">${escapeHtml(c.contrast_sentence)}</p>` : ""}
+          ${
+            c.follow_up
+              ? `
+            <div class="contrastive-followup">
+              <p class="followup-badge">🎯 Try another one</p>
+              <p class="followup-q"><strong>${escapeHtml(c.follow_up.question || "")}</strong></p>
+              <ul class="followup-list">
+                ${(c.follow_up.options || []).map((opt) => `<li>${escapeHtml(opt)}</li>`).join("")}
+              </ul>
+              <p class="followup-key">Key: <strong>Option ${escapeHtml(c.follow_up.correct || "")}</strong> — <em>${escapeHtml(c.follow_up.rule || "")}</em></p>
+            </div>
+          `
+              : ""
+          }
+        </div>
+      `;
+    }
+
     els.feedbackPanel.innerHTML = `
       <div class="chip-row">
         <span class="chip topic">Topic: ${escapeHtml(feedback.grammar_topic)}</span>
@@ -921,6 +972,7 @@
         <p class="feedback-line"><strong>Reason you were wrong:</strong> ${escapeHtml(reasonWrong)}</p>
         <p class="feedback-line"><strong>Sentence:</strong> ${escapeHtml(feedback.sentence_explanation)}</p>
       </div>
+      ${contrastiveHtml}
     `;
   }
 

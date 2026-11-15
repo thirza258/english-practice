@@ -31,6 +31,7 @@
       </div>
 
       <nav class="running-head-nav" aria-label="Quick Navigation">
+        <a href="{% url 'practice:tutor' %}" class="nav-link" style="color: #2563eb; font-weight: 700;">AI Tutor</a>
         <a href="#product-catalog" class="nav-link" data-i18n="navProducts">Products</a>
         <a href="{% url 'practice:courses' %}" class="nav-link" data-i18n="navCourses">Courses</a>
         <a href="{% url 'practice:test' %}?mode=paragraph&level=all" class="nav-link" data-i18n="navParagraph">Paragraphs</a>
@@ -149,6 +150,60 @@
       </aside>
     </div>
   </header>
+
+  <!-- Personal Learner Proficiency Dashboard -->
+  <section class="dashboard-hero" aria-label="Personal English Dashboard" style="margin-top: 24px;">
+    <div class="dashboard-hero-head">
+      <div>
+        <h2 class="dashboard-greeting">Good day, Learner.</h2>
+        <p class="dashboard-subgreeting">Your English trajectory: <strong>{{ learner_report.cefr_level|default:"B2" }} → IELTS {{ learner_profile.target_band|default:"8.0" }}</strong></p>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <span class="dashboard-badge-pill">Estimated IELTS: {{ learner_report.ielts_estimate|default:"6.5 – 7.0" }}</span>
+        <a href="{% url 'practice:tutor' %}" class="dashboard-priority-btn" style="background: #3b82f6; color: #fff; margin: 0;">AI Tutor →</a>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <!-- Priority Card -->
+      <div class="dashboard-priority-card">
+        <div>
+          <div class="dashboard-stat-label">🎯 Today's Priority</div>
+          <div style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin: 4px 0 8px 0;">
+            {{ learner_report.critical_weakness|default:"Articles & Relative Clauses" }}
+          </div>
+          <p style="font-size: 0.85rem; color: #475569; margin: 0; line-height: 1.4;">
+            Next in sequence: <strong>{{ learner_report.recommended_next|default:"Relative Clauses → Concessive Clauses → Task 2" }}</strong>
+          </p>
+        </div>
+        <a href="{% url 'practice:test' %}?mode=sentence&level=all" class="dashboard-priority-btn">Practice 10 min →</a>
+      </div>
+
+      <!-- Spaced Repetition Due Card -->
+      <div class="dashboard-stat-card">
+        <div class="dashboard-stat-label">📅 Spaced Review</div>
+        <div class="dashboard-stat-val">{{ due_srs_skills|length|default:"5" }}</div>
+        <p style="font-size: 0.85rem; color: #94a3b8; margin: 4px 0 12px 0;">skills scheduled for retention review today</p>
+        <a href="{% url 'practice:test' %}?mode=sentence&level=all" style="color: #38bdf8; font-size: 0.88rem; font-weight: 600; text-decoration: none;">Review queue →</a>
+      </div>
+
+      <!-- Estimated Breakdown Card -->
+      <div class="dashboard-stat-card">
+        <div class="dashboard-stat-label">📊 Estimated Sub-Scores</div>
+        <div style="margin-top: 8px;">
+          <div class="mastery-progress-row">
+            <span>Writing: Band {{ learner_report.bands.Writing|default:"6.5" }}</span>
+            <span>Grammar: Band {{ learner_report.bands.Grammar|default:"6.5" }}</span>
+          </div>
+          <div class="mastery-progress-row" style="margin-top: 6px;">
+            <span>Speaking: Band {{ learner_report.bands.Speaking|default:"6.5" }}</span>
+            <span>Reading: Band {{ learner_report.bands.Reading|default:"7.0" }}</span>
+          </div>
+          <p style="font-size: 0.78rem; color: #94a3b8; margin-top: 10px; margin-bottom: 0;">Confidence: Medium · Diagnostic estimation</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Metric / Capability Ribbon -->
   <section class="stats-ribbon" aria-label="Learning Features">
