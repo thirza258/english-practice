@@ -110,6 +110,9 @@ jobs:
         run: |
           cd apps/mobile
           npx expo prebuild --platform android --clean --no-install
+          echo "android.compileSdkVersion=34" >> android/gradle.properties
+          echo "android.buildToolsVersion=34.0.0" >> android/gradle.properties
+          echo "android.targetSdkVersion=34" >> android/gradle.properties
 
       - name: Build Android APK with Gradle
         run: |
@@ -132,6 +135,19 @@ jobs:
         with:
           name: gradle-build-failure-log
           path: /tmp/gradle_build.log
+
+      - name: Publish Failure Diagnostics to Release
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "English Practice Mobile ${{ github.ref_name || github.event.inputs.tag_name }} (Failed)"
+          tag_name: ${{ github.ref_name || github.event.inputs.tag_name }}
+          draft: false
+          prerelease: true
+          body: "Build failed during Gradle compilation. Diagnostics log attached."
+          files: /tmp/gradle_build.log
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare Release Artifacts
         id: prepare_artifacts
