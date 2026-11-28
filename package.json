@@ -1,0 +1,17 @@
+{
+  "name": "english-practice-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p packages/types/tsconfig.json && tsc --noEmit -p packages/validation/tsconfig.json && tsc --noEmit -p packages/api-client/tsconfig.json && tsc --noEmit -p apps/mobile/tsconfig.json",
+    "mobile": "npm run --prefix apps/mobile start",
+    "test": "npm run --prefix apps/mobile test"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}

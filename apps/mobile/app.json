@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "English Practice",
+    "slug": "english-practice",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "englishpractice",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "id.nevatal.englishpractice",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "English Practice uses speech recognition to analyze your pronunciation and speaking fluency.",
+        "NSMicrophoneUsageDescription": "English Practice needs access to your microphone to record your spoken responses during practice."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F172A"
+      },
+      "package": "id.nevatal.englishpractice",
+      "permissions": [
+        "RECORD_AUDIO",
+        "RECEIVE_BOOT_COMPLETED",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-speech",
+        {
+          "microphonePermission": "Allow English Practice to access microphone for speech practice."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
+      }
+    }
+  }
+}

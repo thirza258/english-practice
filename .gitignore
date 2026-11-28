@@ -43,3 +43,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 docs/
+
+# Node / Expo / Monorepo
+node_modules/
+.expo/
+*.tsbuildinfo

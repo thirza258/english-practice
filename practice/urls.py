@@ -51,4 +51,14 @@ urlpatterns = [
     path("api/v1/vocabulary/submit-example/", api_v1.vocabulary_sentence_evaluate_api, name="api-v1-vocabulary-evaluate"),
     path("api/v1/tutor/chat/", api_v1.tutor_chat_api, name="api-v1-tutor-chat"),
     path("api/v1/learning-plan/", api_v1.learning_plan_api, name="api-v1-learning-plan"),
+    # Mobile extensions
+    path("api/v1/auth/mobile-session/", api_v1.mobile_session_api, name="api-v1-mobile-session"),
+    path("api/v1/auth/token-refresh/", api_v1.token_refresh_api, name="api-v1-token-refresh"),
+    path("api/v1/courses/", api_v1.courses_list_api, name="api-v1-courses-list"),
+    path("api/v1/courses/<slug:course_slug>/<slug:lesson_slug>/", api_v1.course_lesson_detail_api, name="api-v1-course-lesson-detail"),
+    path("api/v1/courses/<slug:course_slug>/<slug:lesson_slug>/submit/", api_v1.course_lesson_submit_api, name="api-v1-course-lesson-submit"),
+    path("api/v1/daily-challenge/", api_v1.daily_challenge_api, name="api-v1-daily-challenge"),
+    path("api/v1/daily-challenge/submit/", api_v1.daily_challenge_submit_api, name="api-v1-daily-challenge-submit"),
+    path("api/v1/listening/exercises/", api_v1.listening_exercises_api, name="api-v1-listening-exercises"),
+    path("api/v1/sync/", api_v1.offline_sync_api, name="api-v1-offline-sync"),
 ]
