@@ -113,6 +113,7 @@ jobs:
 
       - name: Build Android APK with Gradle
         run: |
+          set -o pipefail
           cd apps/mobile/android
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle_build.log
@@ -139,14 +140,19 @@ jobs:
           if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then
             TAG="${{ github.event.inputs.tag_name || 'v1.0.1' }}"
           fi
-          APK_SOURCE="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-          APK_TARGET="english-practice-${TAG}.apk"
-          if [ -f "$APK_SOURCE" ]; then
-            cp "$APK_SOURCE" "$APK_TARGET"
+          echo "Locating built APK..."
+          find apps/mobile/android -name "*.apk" -ls
+          APK_FOUND=$(find apps/mobile/android/app/build/outputs/apk -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -z "$APK_FOUND" ]; then
+            APK_FOUND=$(find apps/mobile/android -name "*.apk" 2>/dev/null | head -n 1)
+          fi
+          if [ -n "$APK_FOUND" ] && [ -f "$APK_FOUND" ]; then
+            APK_TARGET="english-practice-${TAG}.apk"
+            cp "$APK_FOUND" "$APK_TARGET"
             echo "apk_path=$APK_TARGET" >> $GITHUB_OUTPUT
-            echo "Created $APK_TARGET successfully."
+            echo "Created $APK_TARGET successfully from $APK_FOUND."
           else
-            echo "APK not found at $APK_SOURCE"
+            echo "::error::No APK found in apps/mobile/android"
             exit 1
           fi
 

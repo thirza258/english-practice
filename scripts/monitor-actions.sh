@@ -17,7 +17,7 @@ fi
 
 # Fallback to public GitHub REST API
 echo "Fetching recent workflow runs..."
-LATEST_RUN=$(curl -s "${API_URL}/runs" | python3 -c '
+LATEST_RUN=$(curl -s -H "User-Agent: monitor" "${API_URL}/runs" | python3 -c '
 import sys, json
 data = json.load(sys.stdin)
 runs = data.get("workflow_runs", [])
@@ -40,7 +40,7 @@ echo "$LATEST_RUN"
 
 # Monitor latest run if requested or in progress
 if [ "$1" = "--watch" ] || [ "$1" = "-w" ]; then
-    RUN_ID=$(curl -s "${API_URL}/runs" | python3 -c '
+    RUN_ID=$(curl -s -H "User-Agent: monitor" "${API_URL}/runs" | python3 -c '
 import sys, json
 data = json.load(sys.stdin)
 runs = data.get("workflow_runs", [])
@@ -51,7 +51,7 @@ if runs:
         echo ""
         echo "Watching run ${RUN_ID}..."
         while true; do
-            STATUS_INFO=$(curl -s "${API_URL}/runs/${RUN_ID}" | python3 -c '
+            STATUS_INFO=$(curl -s -H "User-Agent: monitor" "${API_URL}/runs/${RUN_ID}" | python3 -c '
 import sys, json
 r = json.load(sys.stdin)
 status = r.get("status")

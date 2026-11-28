@@ -1,4 +1,4 @@
-import { requestJson } from "./client.js";
+import { requestJson } from "./client";
 import type {
   MobileSessionResponse,
   TokenRefreshResponse,
@@ -17,7 +17,7 @@ import type {
   SyncAction,
 } from "@english-practice/types";
 
-export * from "./client.js";
+export * from "./client";
 
 // Auth
 export async function createMobileSession(data: {

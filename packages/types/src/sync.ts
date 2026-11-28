@@ -1,4 +1,4 @@
-import { SRSRating } from "./vocabulary.js";
+import { SRSRating } from "./vocabulary";
 
 export type SyncActionType =
   | "RECORD_SRS_REVIEW"

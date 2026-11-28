@@ -1,4 +1,4 @@
-import { LearnerProfileReport, LearningRewardsSummary } from "./learner.js";
+import { LearnerProfileReport, LearningRewardsSummary } from "./learner";
 
 export interface OnboardingData {
   cefr_level?: string;
