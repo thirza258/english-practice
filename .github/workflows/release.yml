@@ -1,16 +1,22 @@
-name: Release
+name: Release Mobile App
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag version (e.g. v1.0.1)'
+        required: true
+        default: 'v1.0.1'
 
 permissions:
   contents: write
 
 jobs:
   verify:
-    name: Verify Backend & Mobile
+    name: Verify Backend & Types
     runs-on: ubuntu-latest
 
     steps:
@@ -59,8 +65,8 @@ jobs:
         run: |
           npm run typecheck
 
-  publish-release:
-    name: Publish GitHub Release
+  build-mobile-android:
+    name: Build Mobile App (Android APK)
     needs: verify
     runs-on: ubuntu-latest
 
@@ -68,13 +74,69 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Create GitHub Release
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install Monorepo Dependencies
+        run: |
+          npm install
+
+      - name: Generate Native Android Project (Expo Prebuild)
+        run: |
+          cd apps/mobile
+          npx expo prebuild --platform android --clean
+
+      - name: Build Android APK with Gradle
+        run: |
+          cd apps/mobile/android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare Release Artifacts
+        id: prepare_artifacts
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then
+            TAG="${{ github.event.inputs.tag_name || 'v1.0.1' }}"
+          fi
+          APK_SOURCE="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          APK_TARGET="english-practice-${TAG}.apk"
+          if [ -f "$APK_SOURCE" ]; then
+            cp "$APK_SOURCE" "$APK_TARGET"
+            echo "apk_path=$APK_TARGET" >> $GITHUB_OUTPUT
+            echo "Created $APK_TARGET successfully."
+          else
+            echo "APK not found at $APK_SOURCE"
+            exit 1
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: english-practice-apk
+          path: ${{ steps.prepare_artifacts.outputs.apk_path }}
+
+      - name: Publish GitHub Release with Mobile APK
         uses: softprops/action-gh-release@v2
         with:
-          name: "English Practice ${{ github.ref_name }}"
-          tag_name: ${{ github.ref_name }}
+          name: "English Practice Mobile ${{ github.ref_name || github.event.inputs.tag_name }}"
+          tag_name: ${{ github.ref_name || github.event.inputs.tag_name }}
           generate_release_notes: true
           draft: false
           prerelease: false
+          files: |
+            ${{ steps.prepare_artifacts.outputs.apk_path }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
