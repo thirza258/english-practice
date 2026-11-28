@@ -113,13 +113,31 @@ jobs:
           echo "android.compileSdkVersion=34" >> android/gradle.properties
           echo "android.buildToolsVersion=34.0.0" >> android/gradle.properties
           echo "android.targetSdkVersion=34" >> android/gradle.properties
+          echo "android.kotlinVersion=1.9.25" >> android/gradle.properties
+          echo "kotlinVersion=1.9.25" >> android/gradle.properties
+          echo "kotlin.suppressKotlinVersionCompatibilityCheck=true" >> android/gradle.properties
+          echo "suppressKotlinVersionCompatibilityCheck=true" >> android/gradle.properties
+
+          cat << 'EOF' >> android/build.gradle
+
+          allprojects {
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions {
+                      freeCompilerArgs += [
+                          "-P",
+                          "plugin:androidx.compose.compiler.plugins.kotlin:suppressKotlinVersionCompatibilityCheck=true"
+                      ]
+                  }
+              }
+          }
+          EOF
 
       - name: Build Android APK with Gradle
         run: |
           set -o pipefail
           cd apps/mobile/android
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle_build.log
+          ./gradlew assembleDebug --no-daemon --stacktrace -Pkotlin.suppressKotlinVersionCompatibilityCheck=true -PsuppressKotlinVersionCompatibilityCheck=true 2>&1 | tee /tmp/gradle_build.log
 
       - name: Capture Gradle Build Log on Failure
         if: failure()
