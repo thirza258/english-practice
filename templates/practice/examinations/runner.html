@@ -1,0 +1,122 @@
+{% extends "practice/examinations/base_exam.html" %}
+{% load static %}
+
+{% block title %}{{ definition.title }} · Examination in progress{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-runner-page{% endblock %}
+{% block main_class %}exam-runner-main{% endblock %}
+
+{% block head_extra %}
+<meta name="exam-noindex" content="1">
+{% endblock %}
+
+{% block content %}
+<div
+  id="exam-app"
+  class="exam-app"
+  data-attempt-id="{{ attempt.pk }}"
+  data-attempt-status="{{ attempt.status }}"
+  data-state-url="{% url 'practice:exam-api-attempt' attempt.pk %}"
+  data-timer-url="{% url 'practice:exam-api-timer' attempt.pk %}"
+  data-answer-url="{% url 'practice:exam-api-answer' attempt.pk %}"
+  data-mark-url="{% url 'practice:exam-api-mark' attempt.pk %}"
+  data-writing-url="{% url 'practice:exam-api-writing' attempt.pk %}"
+  data-submit-url="{% url 'practice:exam-api-submit' attempt.pk %}"
+  data-report-url="{% url 'practice:exam-report' attempt.pk %}"
+  data-start-section-url="{% url 'practice:exam-api-section-start' attempt.pk '__section__' %}"
+  data-submit-section-url="{% url 'practice:exam-api-section-submit' attempt.pk '__section__' %}"
+  data-audio-url="{% url 'practice:exam-api-audio' attempt.pk '__section__' '__part__' %}"
+  data-audio-event-url="{% url 'practice:exam-api-audio-event' attempt.pk '__section__' %}"
+  data-recording-url="{% url 'practice:exam-api-recording' attempt.pk '__section__' %}"
+  data-examiner-url="{% url 'practice:exam-api-examiner' attempt.pk '__section__' %}"
+  data-csrf="{{ csrf_token }}"
+>
+  <header class="exam-runner-header">
+    <div class="exam-runner-title">
+      <p class="exam-eyebrow">{{ definition.get_exam_type_display }} · {{ attempt.get_mode_display }}</p>
+      <h1>{{ definition.title }}</h1>
+      <p id="exam-section-heading" class="exam-runner-section-name">Loading examination…</p>
+    </div>
+    <div class="exam-runner-clock">
+      <p class="exam-label">Section time remaining</p>
+      <p id="exam-timer" class="exam-timer" role="timer" aria-live="off">--:--</p>
+      <p id="exam-timer-note" class="exam-timer-note">Synchronising with the server</p>
+      <p id="exam-connection" class="exam-connection" role="status">Connecting…</p>
+    </div>
+    <div class="exam-runner-actions">
+      <button type="button" id="exam-nav-toggle" class="exam-icon-button exam-nav-toggle" aria-expanded="false" aria-controls="exam-runner-sidebar" title="Show or hide examination navigation" aria-label="Show or hide examination navigation">☰</button>
+      <button type="button" id="exam-fullscreen" class="exam-icon-button" title="Toggle full-screen examination mode" aria-label="Toggle full-screen examination mode">⛶</button>
+      <button type="button" id="exam-submit-all" class="exam-button exam-button-danger">Submit examination</button>
+    </div>
+  </header>
+
+  <div class="exam-runner-layout">
+    <aside id="exam-runner-sidebar" class="exam-runner-sidebar" aria-label="Examination navigation">
+      <section class="exam-sidebar-block">
+        <h2>Skills</h2>
+        <nav id="exam-section-nav" class="exam-section-nav" aria-label="Sections"></nav>
+      </section>
+      <section class="exam-sidebar-block exam-sidebar-palette-block">
+        <h2>Questions</h2>
+        <div id="exam-question-palette" class="exam-question-palette" aria-label="Question palette"></div>
+        <div class="exam-palette-key" aria-hidden="true">
+          <span><i class="key-answered"></i>Answered</span>
+          <span><i class="key-unanswered"></i>Unanswered</span>
+          <span><i class="key-marked"></i>Marked</span>
+        </div>
+      </section>
+      <section class="exam-sidebar-block">
+        <h2>Save status</h2>
+        <p id="exam-save-status" class="exam-save-status" role="status">Not saved yet</p>
+        <p class="exam-save-help">Answers autosave to the server. If the connection drops, changes are queued and retried.</p>
+      </section>
+      <details class="exam-sidebar-help">
+        <summary>Keyboard shortcuts</summary>
+        <ul>
+          <li><kbd>Alt</kbd> + <kbd>N</kbd> next question</li>
+          <li><kbd>Alt</kbd> + <kbd>P</kbd> previous question</li>
+          <li><kbd>Alt</kbd> + <kbd>M</kbd> mark for review</li>
+          <li><kbd>Alt</kbd> + <kbd>F</kbd> full screen</li>
+        </ul>
+      </details>
+    </aside>
+
+    <section id="exam-content" class="exam-runner-content" aria-live="polite" aria-busy="true">
+      <div class="exam-loading">
+        <p>Loading your examination…</p>
+        <noscript>This examination requires JavaScript to keep time and save answers. Enable JavaScript and reload.</noscript>
+      </div>
+    </section>
+  </div>
+
+  <footer class="exam-runner-footer">
+    <div class="exam-footer-nav">
+      <button type="button" id="exam-prev" class="exam-button exam-button-quiet">← Previous</button>
+      <button type="button" id="exam-mark" class="exam-button exam-button-quiet">Mark for review</button>
+      <button type="button" id="exam-review" class="exam-button exam-button-quiet">Review answers</button>
+      <button type="button" id="exam-next" class="exam-button exam-button-quiet">Next →</button>
+    </div>
+    <div class="exam-footer-finish">
+      <span id="exam-progress-text" class="exam-muted"></span>
+      <button type="button" id="exam-submit-section" class="exam-button exam-button-primary">Finish section</button>
+    </div>
+  </footer>
+</div>
+
+<div id="exam-dialog" class="exam-dialog" hidden>
+  <div class="exam-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="exam-dialog-title">
+    <h2 id="exam-dialog-title">Confirm</h2>
+    <p id="exam-dialog-text"></p>
+    <div class="exam-dialog-actions">
+      <button type="button" id="exam-dialog-cancel" class="exam-button exam-button-quiet">Cancel</button>
+      <button type="button" id="exam-dialog-confirm" class="exam-button exam-button-primary">Confirm</button>
+    </div>
+  </div>
+</div>
+
+{{ initial_state|json_script:"exam-initial-state" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'practice/exam.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Examination history · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-history-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">Your record</p>
+    <h1>Examination history</h1>
+    <p class="exam-lede">Every completed attempt is stored with its immutable content version, result and detailed report. Compare two attempts to measure genuine progress.</p>
+  </header>
+
+  <section class="exam-panel">
+    <div class="exam-section-heading">
+      <div><h2>Attempts</h2></div>
+      <div class="exam-hero-actions">
+        <a class="exam-button exam-button-small" href="{% url 'practice:exam-analytics' %}">Performance analytics</a>
+        <a class="exam-button exam-button-small exam-button-quiet" href="{% url 'practice:exam-centre' %}">New examination</a>
+      </div>
+    </div>
+    {% if rows %}
+      <div class="exam-table-wrap">
+        <table class="exam-table exam-history-table">
+          <thead>
+            <tr>
+              <th>Examination</th><th>Attempt</th><th>Type</th><th>Completed</th>
+              <th>L</th><th>R</th><th>W</th><th>S</th><th>Overall</th><th>Status</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td><strong>{{ row.title }}</strong><br><span class="exam-muted">{{ row.mode|capfirst }}</span></td>
+                <td>#{{ row.attempt_number }}</td>
+                <td>{{ row.exam_type|cut:"_"|capfirst }}</td>
+                <td>{{ row.completed_at|default:"—"|stringformat:"s"|slice:":16" }}</td>
+                <td>{% if row.bands.listening %}{{ row.bands.listening|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.reading %}{{ row.bands.reading|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.writing %}{{ row.bands.writing|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.speaking %}{{ row.bands.speaking|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td><strong>{% if row.overall_band %}{{ row.overall_band|floatformat:1 }}{% else %}—{% endif %}</strong></td>
+                <td><span class="exam-status exam-status-{{ row.status }}">{{ row.status|capfirst }}</span></td>
+                <td>
+                  {% if row.report_url %}<a href="{{ row.report_url }}">Report</a>{% endif %}
+                  {% if row.status == "in_progress" %}<a href="{% url 'practice:exam-runner' row.attempt_id %}">Resume</a>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="exam-empty-note">No attempts yet. <a href="{% url 'practice:exam-centre' %}">Take a full mock examination</a> or start with the diagnostic.</p>
+    {% endif %}
+  </section>
+
+  {% if rows %}
+    <section class="exam-panel">
+      <h2>Compare two attempts</h2>
+      <form method="get" action="{% url 'practice:exam-compare' %}" class="exam-inline-form">
+        <label class="exam-field">
+          <span>Earlier attempt</span>
+          <select name="a" required>
+            <option value="">Choose an attempt…</option>
+            {% for row in rows %}{% if row.status == "completed" %}
+              <option value="{{ row.attempt_id }}">{{ row.completed_at|default:"—"|stringformat:"s"|slice:":10" }} · {{ row.title }} #{{ row.attempt_number }} · Band {% if row.overall_band %}{{ row.overall_band|floatformat:1 }}{% else %}—{% endif %}</option>
+            {% endif %}{% endfor %}
+          </select>
+        </label>
+        <label class="exam-field">
+          <span>Later attempt</span>
+          <select name="b" required>
+            <option value="">Choose an attempt…</option>
+            {% for row in rows %}{% if row.status == "completed" %}
+              <option value="{{ row.attempt_id }}">{{ row.completed_at|default:"—"|stringformat:"s"|slice:":10" }} · {{ row.title }} #{{ row.attempt_number }} · Band {% if row.overall_band %}{{ row.overall_band|floatformat:1 }}{% else %}—{% endif %}</option>
+            {% endif %}{% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="exam-button exam-button-primary">Compare progress</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <p class="exam-fineprint">
+    {% if not user.is_authenticated %}
+      You are signed out. This history belongs to this browser session. <a href="{% url 'practice:register' %}">Create an account</a> to keep it across devices; attempts made in this session are claimed when you sign in.
+    {% else %}
+      Signed in as {{ user.get_username }}. History is stored with your account.
+    {% endif %}
+  </p>
+</div>
+{% endblock %}

@@ -832,3 +832,259 @@ def evaluate_writing(
     report["model"] = used_model
     return report
 
+
+
+# -----------------------------------------------------------------------------
+# FULL EXAMINATION WRITING ASSESSMENT
+# -----------------------------------------------------------------------------
+#
+# The practice writing evaluator above targets Task 2. The examination engine
+# needs task-aware judgement: Academic Task 1 is assessed for Task Achievement
+# (overview, data selection, accuracy), General Training Task 1 for Task
+# Achievement (purpose, tone, bullet coverage), and Task 2 for Task Response.
+
+EXAM_WRITING_SYSTEM = (
+    "You are a strict IELTS writing examiner. Score the response against the "
+    "four official criteria using whole or half bands from 1 to 9. Trust the "
+    "programmatically measured METRICS line and never recount.\n"
+    "TASK KIND RULE: for Academic Task 1 judge Task Achievement - overview, "
+    "selection of key features, accurate comparison of data, no opinion. For "
+    "General Training Task 1 judge Task Achievement - clear purpose, correct "
+    "letter conventions, polite and consistent tone, and coverage of every "
+    "bullet point. For Task 2 judge Task Response - clear position, fully "
+    "developed ideas, relevance to every part of the question.\n"
+    "Do not invent quotations, data, or corrections that are not in the "
+    "response. If the response is under length or does not address the task, "
+    "cap the first criterion accordingly.\n"
+    "Return only JSON, no markdown, in exactly this shape:\n"
+    '{"tr":[band,"comment"],"cc":[band,"comment"],"lr":[band,"comment"],'
+    '"gra":[band,"comment"],"str":["strength"],"imp":["improvement"],'
+    '"fix":[{"o":"original phrase","c":"corrected","w":"why"}],'
+    '"voc":[{"b":"basic word used","u":"stronger replacement"}],'
+    '"structure":["specific structural observation"],'
+    '"improved_example":"one improved sentence or short paragraph"}'
+)
+
+EXAM_TASK_GUIDANCE = {
+    "academic_task1": (
+        "Academic Task 1 (report on visual information). There is no opinion. "
+        "A clear overview is required. Penalise missing overview, mechanical "
+        "listing of every figure, and inaccurate data comparison."
+    ),
+    "gt_task1": (
+        "General Training Task 1 (letter). Judge purpose, tone, register, "
+        "letter conventions, and whether all three bullet points are covered. "
+        "An inappropriate tone or a missing bullet point caps Task Achievement."
+    ),
+    "task2": (
+        "Task 2 (essay). Judge position, relevance, idea development, and "
+        "support. A memorised or off-topic response must be capped."
+    ),
+}
+
+
+def _exam_writing_prompt(
+    *,
+    essay: str,
+    digest: str,
+    local_bands: dict[str, float],
+    task_kind: str,
+    task_title: str,
+    task_prompt: str,
+    min_words: int,
+    level: str = "intermediate",
+) -> list[dict[str, str]]:
+    guidance = EXAM_TASK_GUIDANCE.get(task_kind, EXAM_TASK_GUIDANCE["task2"])
+    words = essay.split()
+    if len(words) > WRITING_MAX_ESSAY_WORDS:
+        essay = " ".join(words[:WRITING_MAX_ESSAY_WORDS]) + " [...truncated]"
+    prior = " ".join(f"{key}={value}" for key, value in sorted(local_bands.items()))
+    return [
+        {"role": "system", "content": EXAM_WRITING_SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                f"TASK KIND: {guidance}\n"
+                f"TASK: {task_title} - {task_prompt}\n"
+                f"MINIMUM LENGTH: {min_words} words\n"
+                f"METRICS: {digest}\n"
+                f"STATISTICAL PRIOR (metrics only; may be wrong about content): {prior}\n"
+                "RESPONSE:\n"
+                f"{essay}"
+            ),
+        },
+    ]
+
+
+def evaluate_exam_writing(
+    *,
+    essay: str,
+    digest: str,
+    local_bands: dict[str, float],
+    task_kind: str,
+    task_title: str,
+    task_prompt: str,
+    min_words: int,
+    level: str = "intermediate",
+) -> dict[str, Any]:
+    """Task-aware IELTS writing assessment. Raises on any provider failure."""
+
+    client = _client()
+    response, used_model = chat_completion_with_fallback(
+        client,
+        model=WRITING_MODEL,
+        messages=_exam_writing_prompt(
+            essay=essay,
+            digest=digest,
+            local_bands=local_bands,
+            task_kind=task_kind,
+            task_title=task_title,
+            task_prompt=task_prompt,
+            min_words=min_words,
+            level=level,
+        ),
+        temperature=0.1,
+        max_tokens=WRITING_MAX_OUTPUT_TOKENS,
+        response_format={"type": "json_object"},
+        timeout=float(os.environ.get("EXAM_AI_TIMEOUT", WRITING_AI_TIMEOUT)),
+    )
+    content = _clean_json_content(response.choices[0].message.content or "{}")
+    data = json.loads(content)
+    report = _validate_writing_report(data)
+    raw_structure = data.get("structure") or []
+    if isinstance(raw_structure, str):
+        raw_structure = [raw_structure]
+    if not isinstance(raw_structure, list):
+        raw_structure = []
+    report["structure"] = [
+        _clean_text(item, 240)
+        for item in raw_structure
+        if _clean_text(item, 240)
+    ][:4]
+    report["improved_example"] = _clean_text(data.get("improved_example"), 500)
+    usage = getattr(response, "usage", None)
+    report["usage"] = {
+        "prompt_tokens": getattr(usage, "prompt_tokens", None),
+        "completion_tokens": getattr(usage, "completion_tokens", None),
+        "total_tokens": getattr(usage, "total_tokens", None),
+    }
+    report["model"] = used_model
+    return report
+
+
+# -----------------------------------------------------------------------------
+# FULL EXAMINATION SPEAKING ASSESSMENT (TRANSCRIPT ONLY)
+# -----------------------------------------------------------------------------
+#
+# Audio is recorded for replay, but this deployment has no acoustic model.
+# The evaluator is therefore told explicitly not to score pronunciation.
+# Pronunciation is reported as unassessed rather than invented.
+
+EXAM_SPEAKING_SYSTEM = (
+    "You are an IELTS speaking examiner assessing a transcript, not audio. "
+    "Score only Fluency and Coherence, Lexical Resource, and Grammatical "
+    "Range and Accuracy on whole or half bands from 1 to 9. Never score or "
+    "describe pronunciation, accent, intonation, or intelligibility: those "
+    "require acoustic analysis and are reported separately as unassessed. "
+    "Trust the measured metrics. Do not invent quotations.\n"
+    "Return only JSON, no markdown, in exactly this shape:\n"
+    '{"fl":[band,"comment"],"lr":[band,"comment"],"gra":[band,"comment"],'
+    '"str":["strength"],"imp":["improvement"],'
+    '"fix":[{"o":"original phrase","c":"corrected","w":"why"}],'
+    '"ex":[{"q":"question or prompt","a":"improved model answer"}]}'
+)
+
+
+def _validate_speaking_report(data: dict[str, Any]) -> dict[str, Any]:
+    from .nlp import round_half_band
+
+    bands: dict[str, float] = {}
+    comments: dict[str, str] = {}
+    for short_key, name in (
+        ("fl", "fluency"),
+        ("lr", "lexical_resource"),
+        ("gra", "grammatical_range"),
+    ):
+        band, comment = _criterion_pair(data.get(short_key))
+        if band is None:
+            raise ValueError(f"AI speaking report is missing a band for {name}.")
+        bands[name] = round_half_band(band)
+        comments[name] = comment
+
+    def string_list(key: str, limit: int) -> list[str]:
+        raw = data.get(key) or []
+        if not isinstance(raw, list):
+            return []
+        return [_clean_text(item, 240) for item in raw if _clean_text(item, 240)][:limit]
+
+    corrections = []
+    for item in (data.get("fix") or [])[:5]:
+        if not isinstance(item, dict):
+            continue
+        original = _clean_text(item.get("o") or item.get("original"), 240)
+        corrected = _clean_text(item.get("c") or item.get("corrected"), 240)
+        if original and corrected:
+            corrections.append(
+                {
+                    "original": original,
+                    "corrected": corrected,
+                    "why": _clean_text(item.get("w") or item.get("why"), 240),
+                }
+            )
+
+    examples = []
+    for item in (data.get("ex") or [])[:4]:
+        if not isinstance(item, dict):
+            continue
+        question = _clean_text(item.get("q") or item.get("question"), 240)
+        answer = _clean_text(item.get("a") or item.get("answer"), 500)
+        if answer:
+            examples.append({"question": question, "improved_answer": answer})
+
+    return {
+        "bands": bands,
+        "comments": comments,
+        "strengths": string_list("str", 3),
+        "improvements": string_list("imp", 3),
+        "corrections": corrections,
+        "improved_answers": examples,
+    }
+
+
+def evaluate_exam_speaking(
+    *,
+    transcript: str,
+    duration_seconds: float,
+    part_summaries: list[dict[str, Any]],
+    metrics_digest: str,
+    local_bands: dict[str, float],
+) -> dict[str, Any]:
+    """Assess a spoken transcript without making claims about pronunciation."""
+
+    client = _client()
+    parts_text = "\n".join(
+        f"Part {item.get('part')}: {item.get('transcript', '')[:2500]}"
+        for item in part_summaries
+    )
+    prompt = (
+        f"DURATION: {round(duration_seconds)} seconds\n"
+        f"MEASURED METRICS: {metrics_digest}\n"
+        f"STATISTICAL PRIOR: {' '.join(f'{k}={v}' for k, v in sorted(local_bands.items()))}\n"
+        f"TRANSCRIPT:\n{parts_text or transcript}"
+    )
+    response, used_model = chat_completion_with_fallback(
+        client,
+        model=WRITING_MODEL,
+        messages=[
+            {"role": "system", "content": EXAM_SPEAKING_SYSTEM},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.1,
+        max_tokens=700,
+        response_format={"type": "json_object"},
+        timeout=float(os.environ.get("EXAM_AI_TIMEOUT", WRITING_AI_TIMEOUT)),
+    )
+    content = _clean_json_content(response.choices[0].message.content or "{}")
+    report = _validate_speaking_report(json.loads(content))
+    report["model"] = used_model
+    return report

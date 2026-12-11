@@ -1,0 +1,185 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Examination analytics · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-analytics-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">Performance analytics</p>
+    <h1>Where your examination marks come from</h1>
+    <p class="exam-lede">Track band progression across all four skills, compare criteria, find repeating mistakes, and turn them into a targeted preparation plan.</p>
+  </header>
+
+  <section class="exam-analytics-kpis" aria-label="Key performance indicators">
+    <div class="exam-kpi-card"><p class="exam-label">Completed exams</p><p class="exam-kpi-value">{{ data.count }}</p></div>
+    <div class="exam-kpi-card"><p class="exam-label">Band change</p><p class="exam-kpi-value">{% if data.improvement is not None %}{{ data.improvement|floatformat:1 }}{% else %}—{% endif %}</p><p class="exam-muted">first to latest attempt</p></div>
+    <div class="exam-kpi-card"><p class="exam-label">Target band</p><p class="exam-kpi-value">{{ profile.target_band|floatformat:1 }}</p><p class="exam-muted">{% if profile.target_date %}Target date {{ profile.target_date|date:"j M Y" }}{% else %}No target date set{% endif %}</p></div>
+    <div class="exam-kpi-card"><p class="exam-label">Recurring weaknesses</p><p class="exam-kpi-value">{{ data.recurring_weaknesses|length }}</p></div>
+  </section>
+
+  {% if data.progression %}
+    <section class="exam-panel" aria-labelledby="progression-title">
+      <h2 id="progression-title">Overall band progression</h2>
+      <div class="exam-progression-chart" role="img" aria-label="Overall band progression across attempts">
+        {% for row in data.progression %}
+          <div class="exam-progression-column" title="{{ row.date|slice:':10' }} · Band {% if row.overall %}{{ row.overall|floatformat:1 }}{% else %}pending{% endif %}">
+            <div class="exam-progression-bar" style="height: {% if row.overall %}{% widthratio row.overall 9 100 %}{% else %}2{% endif %}%"></div>
+            <span>{% if row.overall %}{{ row.overall|floatformat:1 }}{% else %}—{% endif %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="exam-table-wrap">
+        <table class="exam-table">
+          <thead><tr><th>Date</th><th>Overall</th><th>Listening</th><th>Reading</th><th>Writing</th><th>Speaking</th><th></th></tr></thead>
+          <tbody>
+            {% for row in data.progression %}
+              <tr>
+                <td>{{ row.date|slice:":10" }}</td>
+                <td>
+                  <div class="exam-band-bar"><span style="width: {% widthratio row.overall 9 100 %}%"></span></div>
+                  <strong>{% if row.overall %}{{ row.overall|floatformat:1 }}{% else %}—{% endif %}</strong>
+                </td>
+                <td>{% if row.bands.listening %}{{ row.bands.listening|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.reading %}{{ row.bands.reading|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.writing %}{{ row.bands.writing|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td>{% if row.bands.speaking %}{{ row.bands.speaking|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td><a href="{% url 'practice:exam-report' row.attempt_id %}">Report</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% else %}
+    <section class="exam-panel">
+      <p class="exam-empty-note">Complete at least one examination to unlock progression analytics. <a href="{% url 'practice:exam-centre' %}">Choose an examination</a>.</p>
+    </section>
+  {% endif %}
+
+  {% if data.recurring_weaknesses %}
+    <section class="exam-panel" aria-labelledby="weaknesses-title">
+      <h2 id="weaknesses-title">Recurring weaknesses</h2>
+      <div class="exam-recurring-list">
+        {% for item in data.recurring_weaknesses %}
+          <article class="exam-recurring-item">
+            <div>
+              <h3>{{ item.label }}</h3>
+              <p>{{ item.message }}</p>
+            </div>
+            <a class="exam-button exam-button-small" href="{{ item.lesson_url }}">Practise this</a>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="exam-report-grid">
+    <section class="exam-panel" aria-labelledby="type-analytics-title">
+      <h2 id="type-analytics-title">Question-type accuracy</h2>
+      {% if data.question_types %}
+        <table class="exam-table">
+          <thead><tr><th>Type</th><th>Skill</th><th>Correct</th><th>Accuracy</th></tr></thead>
+          <tbody>
+            {% for row in data.question_types %}
+              <tr>
+                <td>{{ row.question_type|cut:"_"|capfirst }}</td>
+                <td>{{ row.skill|capfirst }}</td>
+                <td>{{ row.correct }} / {{ row.asked }}</td>
+                <td><div class="exam-accuracy"><span style="width: {{ row.accuracy }}%"></span></div><small>{{ row.accuracy }}%</small></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="exam-muted">No objective answers recorded yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="exam-panel" aria-labelledby="criteria-analytics-title">
+      <h2 id="criteria-analytics-title">Criterion progression</h2>
+      {% if data.criteria %}
+        <table class="exam-table">
+          <thead><tr><th>Skill</th><th>Criterion</th><th>Average band</th></tr></thead>
+          <tbody>
+            {% for row in data.criteria %}
+              <tr>
+                <td>{{ row.skill|capfirst }}</td>
+                <td>{{ row.label }}</td>
+                <td><div class="exam-band-bar"><span style="width: {% widthratio row.average_band 9 100 %}%"></span></div><strong>{{ row.average_band|floatformat:1 }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="exam-muted">Writing and speaking criteria appear after an assessed attempt.</p>
+      {% endif %}
+      {% if data.average_response_seconds %}
+        <h3>Average response time</h3>
+        <ul class="exam-plain-list">
+          {% for skill, seconds in data.average_response_seconds.items %}
+            <li><strong>{{ skill|capfirst }}</strong>: {{ seconds|floatformat:1 }} seconds per answered question</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if data.mistake_counts %}
+    <section class="exam-panel" aria-labelledby="mistakes-title">
+      <h2 id="mistakes-title">Mistake knowledge base</h2>
+      <p class="exam-muted">These are the errors most often recorded across your attempts. They feed the spaced-review and practice recommendations.</p>
+      <ul class="exam-plain-list">
+        {% for item in data.mistake_counts %}
+          <li>
+            <strong>{{ item.question_type|cut:"_"|capfirst }}</strong> · {{ item.skill|capfirst }} · recorded {{ item.count }} time{{ item.count|pluralize }}
+            <a class="exam-small-link" href="{{ item.lesson_url }}">Revise this type</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="exam-panel exam-target-planner" aria-labelledby="planner-title">
+    <div>
+      <p class="exam-eyebrow">Target band planner</p>
+      <h2 id="planner-title">Plan backwards from your examination date</h2>
+      <p>Set a target and a date. The planner uses your current estimate and weakest question types to build a weekly structure.</p>
+      {% if error %}<p class="exam-error">{{ error }}</p>{% endif %}
+      <form method="post" class="exam-inline-form">
+        {% csrf_token %}
+        <label class="exam-field"><span>Target band</span>
+          <select name="target_band">
+            <option value="6.0" {% if profile.target_band == 6.0 %}selected{% endif %}>6.0</option>
+            <option value="6.5" {% if profile.target_band == 6.5 %}selected{% endif %}>6.5</option>
+            <option value="7.0" {% if profile.target_band == 7.0 %}selected{% endif %}>7.0</option>
+            <option value="7.5" {% if profile.target_band == 7.5 %}selected{% endif %}>7.5</option>
+            <option value="8.0" {% if profile.target_band == 8.0 %}selected{% endif %}>8.0</option>
+            <option value="8.5" {% if profile.target_band == 8.5 %}selected{% endif %}>8.5</option>
+            <option value="9.0" {% if profile.target_band == 9.0 %}selected{% endif %}>9.0</option>
+          </select>
+        </label>
+        <label class="exam-field"><span>Examination date</span><input type="date" name="target_date" value="{{ profile.target_date|date:'Y-m-d' }}"></label>
+        <button type="submit" class="exam-button exam-button-primary">Build my plan</button>
+      </form>
+    </div>
+    {% if plan %}
+      <div class="exam-plan-output">
+        <h3>{{ plan.current_band|floatformat:1 }} → {{ plan.target_band|floatformat:1 }} in {{ plan.days_to_exam }} days</h3>
+        <p class="exam-muted">{{ plan.weeks }} week plan · band gap {{ plan.band_gap|floatformat:1 }}</p>
+        <table class="exam-table">
+          <thead><tr><th>Day</th><th>Module</th><th>Activity</th></tr></thead>
+          <tbody>
+            {% for item in plan.weekly_schedule %}
+              <tr><td>{{ item.day }}</td><td>{{ item.module }}<br><span class="exam-muted">{{ item.duration }}</span></td><td>{{ item.activity }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <h4>Milestones</h4>
+        <ol class="exam-milestones">{% for milestone in plan.milestones %}<li><strong>Week {{ milestone.week }}</strong>: {{ milestone.goal }}</li>{% endfor %}</ol>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

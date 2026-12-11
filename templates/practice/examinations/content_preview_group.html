@@ -1,0 +1,27 @@
+<section class="exam-preview-group">
+  <h4>{{ group.title }} · {{ group.question_type }}</h4>
+  <p class="exam-muted">{{ group.instructions }}</p>
+  {% if group.content.options %}
+    <ul class="exam-option-list">
+      {% for option in group.content.options %}<li><strong>{{ option.label }}</strong> {{ option.text }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <ol class="exam-preview-questions">
+    {% for question in group.questions %}
+      <li>
+        <p><strong>{{ question.number }}.</strong> {{ question.prompt }}</p>
+        {% if question.options %}
+          <ul>{% for option in question.options %}<li>{{ option.label }}. {{ option.text }}</li>{% endfor %}</ul>
+        {% endif %}
+        <p class="exam-ok">
+          Answer:
+          {% if question.answer_spec.kind == "choice" %}{{ question.answer_spec.value }}
+          {% else %}{{ question.answer_spec.accept|join:" / " }}{% endif %}
+          {% if question.word_limit %} · limit {{ question.word_limit }} word(s){% endif %}
+        </p>
+        {% if question.explanation %}<p class="exam-muted">{{ question.explanation }}</p>{% endif %}
+        <p class="exam-muted">Tag: {{ question.skill_tag }} · Difficulty: {{ question.difficulty }}</p>
+      </li>
+    {% endfor %}
+  </ol>
+</section>

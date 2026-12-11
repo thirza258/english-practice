@@ -78,6 +78,25 @@ def sitemap_xml(request: HttpRequest) -> HttpResponse:
         for level in SUPPORTED_LEVELS:
             entries.append((f"{reverse('practice:test')}?mode={mode}&level={level}", "weekly", "0.7"))
 
+    # Examination centre and published examination definitions
+    try:
+        from .examinations.models import ExamDefinition
+
+        entries.append((reverse("practice:exam-centre"), "weekly", "0.9"))
+        for definition in ExamDefinition.objects.filter(
+            is_published=True, latest_published_version__isnull=False
+        ).order_by("ordering", "title"):
+            entries.append(
+                (
+                    reverse("practice:exam-definition", args=[definition.slug]),
+                    "weekly",
+                    "0.8",
+                )
+            )
+    except Exception:
+        # Migrations have not created the examination tables yet.
+        pass
+
     url_blocks = []
     for path, changefreq, priority in entries:
         loc = f"{CANONICAL_HOST}{path}"
@@ -687,6 +706,8 @@ English Practice provides automated CEFR diagnostics (A1-C2), IELTS academic wri
 - Homepage: {CANONICAL_HOST}/
 - Courses Catalog: {CANONICAL_HOST}/courses/
 - Diagnostic Test: {CANONICAL_HOST}/test/
+- Examination Centre: {CANONICAL_HOST}/exams/
+- Full IELTS-style mock examinations: {CANONICAL_HOST}/exams/ielts-academic-full/
 - Vocabulary Sample API: {CANONICAL_HOST}/api/vocabulary/sample/
 - API Catalog: {CANONICAL_HOST}/.well-known/api-catalog
 - Authentication Guide: {CANONICAL_HOST}/auth.md

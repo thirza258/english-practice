@@ -94,6 +94,136 @@ diagnostic test state. They survive reloads and server restarts while the sessio
 not sync across browsers or accounts. Curriculum and reward changes need no migrations or API keys.
 Maintain daily content in `practice/daily_challenges.py` and reward rules in `practice/gamification.py`.
 
+## Full IELTS examinations
+
+Open **`/exams/`** for the examination centre. This is a separate, more comprehensive
+experience from the practice modes and courses. Existing practice modes are unchanged.
+
+| Examination | URL |
+| --- | --- |
+| Academic full mock (Listening, Reading, Writing, Speaking) | `/exams/ielts-academic-full/` |
+| General Training full mock | `/exams/ielts-general-full/` |
+| Single-skill Listening / Reading / Writing / Speaking | `/exams/ielts-listening-exam/`, `/exams/ielts-academic-reading-exam/`, `/exams/ielts-general-reading-exam/`, `/exams/ielts-academic-writing-exam/`, `/exams/ielts-general-writing-exam/`, `/exams/ielts-speaking-exam/` |
+| Targeted diagnostic | `/exams/ielts-diagnostic/` |
+| Custom examination | `/exams/custom-exam/` |
+
+The simulator implements the four-skill IELTS structure with original,
+IELTS-*style* material (not official papers): 40 Listening questions across
+four parts, 40 Reading questions across three passages/sections, two Writing
+tasks with 150/250-word minima, and a three-part Speaking examination. Every
+attempt pins an immutable published content snapshot, so content edits can never
+change an examination a learner has already started.
+
+### Modes and timing
+
+- **Practice** — flexible navigation, no hard section deadline, and answer review
+  after each section.
+- **Exam simulation** — realistic timing, no hints, and review only after the
+  examination ends.
+- **Strict simulation** — fixed section order, locked earlier sections, automatic
+  submission when time expires.
+- **Diagnostic** — a targeted sample across all four skills.
+
+Timers are server-authoritative. The database stores each section start and UTC
+deadline; refreshing the page cannot extend time. Answers after a deadline are
+rejected, and expired sections are submitted automatically. Answers autosave to
+the server (text is debounced), resume after a refresh or server restart, and a
+disconnect queues writes for retry. Duplicate submissions are idempotent.
+
+### Scoring and feedback
+
+- Listening and Reading are graded deterministically in Python against hidden
+  answer keys, including word limits and accepted answer variants.
+- Raw scores are converted with versioned, configurable Academic/General Training
+  tables. Conversions are explicitly labelled estimates.
+- Writing is assessed for Task Achievement (Task 1) or Task Response (Task 2),
+  Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy.
+  Task 2 carries twice the weight. Academic Task 1 and General Training letters
+  use different task rules.
+- Speaking is assessed from the transcript for Fluency & Coherence, Lexical
+  Resource, and Grammatical Range & Accuracy. **Pronunciation is reported as
+  unassessed** because this deployment has no acoustic model; the speaking band
+  is labelled a limited estimate.
+- The overall band is averaged and rounded in Python using IELTS half-band rules.
+  AI providers never calculate the overall score.
+- If the AI provider is unavailable, responses are preserved. With
+  `EXAM_REQUIRE_AI_FOR_WRITING=1` the writing assessment is marked pending and
+  can be retried from the report; otherwise a clearly labelled measured estimate
+  is shown. Objective scores are always calculated independently.
+
+Reports include the overall and skill bands, raw scores, criterion breakdowns,
+time per section, unanswered and incorrect answers, question-type and
+section-level accuracy, strongest/weakest skills, answer-by-answer explanations
+with lesson links, writing corrections and vocabulary upgrades, speaking
+transcripts and playback, recurring weaknesses, and a personalised improvement
+plan linked to the existing courses, sentence/paragraph/writing practice, daily
+challenge, vocabulary and AI tutor. Reports can be printed or saved as PDF, and a
+practice achievement summary is available at `/exams/attempts/<id>/certificate/`
+(clearly not an official IELTS certificate).
+
+Examination history is database-backed. Anonymous attempts belong to the browser
+session; registering or signing in claims them for the account and syncs history
+across devices. Reports are private to their owner.
+
+### Listening audio and speaking capture
+
+No audio files or local text-to-speech engine are bundled. Listening parts are
+read by the browser's speech synthesis; it uses the English voice installed on
+the device, with a small per-speaker pitch change, so accent variety depends on
+the voices available. The transcript is **not** in the initial
+payload or rendered in the page; it is delivered only when an authorised play
+request is accepted, and the server enforces the audio policy (single play,
+limited replay, or free replay in practice). Navigating questions does not
+restart playback. After submission the transcript is available in review.
+
+Speaking uses the microphone and `MediaRecorder`, with browser speech recognition
+(auto-transcription) or a typed transcript as fallback. Recordings are stored
+privately and streamed only to the attempt owner. A live AI examiner mode asks
+scripted/contextual follow-up questions without giving hints; the recorded-question
+mode remains available as a fallback.
+
+### Content management
+
+Content is relational (`ExamDefinition → ExamVersion → ExamSection → passages /
+groups / questions`) and frozen into an immutable snapshot when published.
+
+```bash
+python manage.py migrate
+python manage.py sync_exam_content          # seed or refresh bundled content
+python manage.py import_exam_content file.json --draft
+python manage.py generate_exam_content --kind reading --slug my-reading-set \
+  --questions 13 --difficulty advanced --import-draft
+python manage.py calibrate_exam_questions    # record empirical question accuracy
+python manage.py expire_exam_attempts        # cron-safe expiry sweep
+```
+
+Schedule `expire_exam_attempts` (for example every minute) if the deployment
+must finalise abandoned attempts without waiting for the learner to return.
+Expiry is also enforced lazily on every API request and dashboard visit, so a
+cron job is a convenience rather than a correctness requirement.
+
+`sync_exam_content` is idempotent and creates a new version only when the authored
+checksum changes. Generated content is validated and imported as a draft; it is
+never published automatically. Staff can validate, preview, publish, retire and
+inspect usage/duplicates at `/exams/manage/` (login required) or in Django admin
+at `/admin/` (create a superuser first). Editing a published section or question
+is blocked at the model layer. AI generation, like the rest of the writing and
+speaking assessment, reuses the existing OpenRouter client.
+
+### Examination tests
+
+```bash
+python manage.py test practice.examinations.tests
+```
+
+The examination suite covers band conversion, answer normalization and word
+limits, content validation and immutability, custom/diagnostic generation,
+strict navigation, server timers and expiry, autosave/resume, duplicate
+submission prevention, cross-session authorization, answer-key leakage, writing
+and speaking assessment (including mocked providers and pending retries),
+analytics, recommendations, accounts and content-management access. It never
+reaches the network.
+
 ## Practice modes
 
 | Mode | URL | What it does |
@@ -182,8 +312,12 @@ python3 -m pip install -r requirements.txt
 export OPENROUTER_API_KEY="your_openrouter_api_key"
 export OPENROUTER_MODEL="openai/gpt-4o-mini"
 python manage.py migrate
+python manage.py sync_exam_content   # optional: seed examinations now
 python manage.py runserver 0.0.0.0:5170
 ```
+
+Create a staff account with `python manage.py createsuperuser` to manage
+examination content at `/admin/` or `/exams/manage/`.
 
 Open `http://localhost:5170/`.
 

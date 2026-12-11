@@ -1,6 +1,8 @@
 from django.urls import path
 
 from . import api_v1, course_views, views
+from .examinations import api as exam_api
+from .examinations import views as exam_views
 
 
 app_name = "practice"
@@ -13,6 +15,24 @@ urlpatterns = [
     path("courses/<slug:course_slug>/<slug:lesson_slug>/", course_views.course_lesson, name="course-lesson"),
     path("test/", views.test_page, name="test"),
     path("tutor/", views.tutor_page, name="tutor"),
+    # Examination centre and runner
+    path("exams/", exam_views.exam_centre, name="exam-centre"),
+    path("exams/manage/", exam_views.exam_content_manage, name="exam-content-manage"),
+    path("exams/manage/preview/<int:version_id>/", exam_views.exam_content_preview, name="exam-content-preview"),
+    path("exams/history/", exam_views.exam_history, name="exam-history"),
+    path("exams/analytics/", exam_views.exam_analytics, name="exam-analytics"),
+    path("exams/compare/", exam_views.exam_compare, name="exam-compare"),
+    path("exams/<slug:slug>/", exam_views.exam_definition, name="exam-definition"),
+    path("exams/<slug:slug>/start/", exam_views.exam_start, name="exam-start"),
+    path("exams/attempts/<uuid:attempt_id>/", exam_views.exam_runner, name="exam-runner"),
+    path("exams/attempts/<uuid:attempt_id>/report/", exam_views.exam_report, name="exam-report"),
+    path("exams/attempts/<uuid:attempt_id>/report/retry-assessment/", exam_views.exam_retry_assessment, name="exam-retry-assessment"),
+    path("exams/attempts/<uuid:attempt_id>/certificate/", exam_views.exam_certificate, name="exam-certificate"),
+    path("exams/attempts/<uuid:attempt_id>/recordings/<int:recording_id>/", exam_views.exam_recording, name="exam-recording"),
+    # Accounts
+    path("accounts/register/", exam_views.register, name="register"),
+    path("accounts/login/", exam_views.login_view, name="login"),
+    path("accounts/logout/", exam_views.logout_view, name="logout"),
     path("privacy/", views.privacy_policy, name="privacy-policy"),
     path("terms/", views.terms_of_service, name="terms-of-service"),
     path("robots.txt", views.robots_txt, name="robots-txt"),
@@ -61,4 +81,23 @@ urlpatterns = [
     path("api/v1/daily-challenge/submit/", api_v1.daily_challenge_submit_api, name="api-v1-daily-challenge-submit"),
     path("api/v1/listening/exercises/", api_v1.listening_exercises_api, name="api-v1-listening-exercises"),
     path("api/v1/sync/", api_v1.offline_sync_api, name="api-v1-offline-sync"),
+    # Examination simulator API
+    path("api/exams/definitions/", exam_api.exam_definitions_api, name="exam-api-definitions"),
+    path("api/exams/start/", exam_api.exam_start_api, name="exam-api-start"),
+    path("api/exams/history/", exam_api.exam_history_api, name="exam-api-history"),
+    path("api/exams/analytics/", exam_api.exam_analytics_api, name="exam-api-analytics"),
+    path("api/exams/attempts/<uuid:attempt_id>/", exam_api.exam_attempt_api, name="exam-api-attempt"),
+    path("api/exams/attempts/<uuid:attempt_id>/answers/", exam_api.exam_answer_api, name="exam-api-answer"),
+    path("api/exams/attempts/<uuid:attempt_id>/mark/", exam_api.exam_mark_api, name="exam-api-mark"),
+    path("api/exams/attempts/<uuid:attempt_id>/writing/", exam_api.exam_writing_api, name="exam-api-writing"),
+    path("api/exams/attempts/<uuid:attempt_id>/submit/", exam_api.exam_submit_api, name="exam-api-submit"),
+    path("api/exams/attempts/<uuid:attempt_id>/timer/", exam_api.exam_timer_api, name="exam-api-timer"),
+    path("api/exams/attempts/<uuid:attempt_id>/report/", exam_api.exam_report_api, name="exam-api-report"),
+    path("api/exams/attempts/<uuid:attempt_id>/retry-assessment/", exam_api.exam_retry_assessment_api, name="exam-api-retry-assessment"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/start/", exam_api.exam_start_section_api, name="exam-api-section-start"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/submit/", exam_api.exam_submit_section_api, name="exam-api-section-submit"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/audio/<str:part_key>/", exam_api.exam_audio_api, name="exam-api-audio"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/audio-events/", exam_api.exam_audio_event_api, name="exam-api-audio-event"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/recordings/", exam_api.exam_recording_api, name="exam-api-recording"),
+    path("api/exams/attempts/<uuid:attempt_id>/sections/<slug:section_key>/examiner/", exam_api.exam_examiner_api, name="exam-api-examiner"),
 ]

@@ -1,0 +1,92 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Compare attempts · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-compare-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">Progress comparison</p>
+    <h1>Compare two examination attempts</h1>
+    <p class="exam-lede">Compare overall and skill bands, then look at the criteria that moved.</p>
+  </header>
+
+  <section class="exam-panel">
+    <form method="get" action="{% url 'practice:exam-compare' %}" class="exam-inline-form">
+      <label class="exam-field"><span>Earlier attempt</span>
+        <select name="a" required>
+          <option value="">Choose…</option>
+          {% for attempt in attempts %}
+            <option value="{{ attempt.pk }}" {% if selected_a == attempt.pk|stringformat:"s" %}selected{% endif %}>{{ attempt.completed_at|date:"j M Y" }} · {{ attempt.definition.title }} #{{ attempt.attempt_number }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="exam-field"><span>Later attempt</span>
+        <select name="b" required>
+          <option value="">Choose…</option>
+          {% for attempt in attempts %}
+            <option value="{{ attempt.pk }}" {% if selected_b == attempt.pk|stringformat:"s" %}selected{% endif %}>{{ attempt.completed_at|date:"j M Y" }} · {{ attempt.definition.title }} #{{ attempt.attempt_number }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="exam-button exam-button-primary">Compare</button>
+    </form>
+    {% if error %}<p class="exam-error">{{ error }}</p>{% endif %}
+  </section>
+
+  {% if comparison %}
+    <section class="exam-report-hero">
+      <div class="exam-overall-card">
+        <p class="exam-label">Overall change</p>
+        <p class="exam-overall-band">
+          {% if comparison.overall_change is not None %}{% if comparison.overall_change > 0 %}+{% endif %}{{ comparison.overall_change|floatformat:1 }}{% else %}—{% endif %}
+        </p>
+        <p class="exam-overall-note">{{ comparison.before.attempt.title }} → {{ comparison.after.attempt.title }}</p>
+      </div>
+      <div class="exam-skill-score-grid">
+        {% for row in comparison.skill_changes %}
+          <article class="exam-skill-score">
+            <p class="exam-label">{{ row.label }}</p>
+            <p class="exam-skill-band">
+              {% if row.before %}{{ row.before|floatformat:1 }}{% else %}—{% endif %}
+              <span aria-hidden="true">→</span>
+              {% if row.after %}{{ row.after|floatformat:1 }}{% else %}—{% endif %}
+            </p>
+            <p class="exam-muted">
+              {% if row.change is not None %}{% if row.change > 0 %}+{% endif %}{{ row.change|floatformat:1 }} band{{ row.change|pluralize }}{% else %}Not comparable{% endif %}
+            </p>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="exam-two-column">
+      <section class="exam-panel">
+        <h2>Earlier attempt</h2>
+        <p><a href="{% url 'practice:exam-report' comparison.before.attempt.attempt_id %}">{{ comparison.before.attempt.title }}</a></p>
+        <p class="exam-muted">{{ comparison.before.attempt.completed_at|slice:":16" }}</p>
+        <dl class="exam-kpi-grid">
+          <div><dt>Overall</dt><dd>{% if comparison.before.result.overall_band %}{{ comparison.before.result.overall_band|floatformat:1 }}{% else %}—{% endif %}</dd></div>
+          <div><dt>Answered</dt><dd>{{ comparison.before.result.answered_count }}</dd></div>
+          <div><dt>Unanswered</dt><dd>{{ comparison.before.result.unanswered_count }}</dd></div>
+          <div><dt>Incorrect</dt><dd>{{ comparison.before.result.incorrect_count }}</dd></div>
+        </dl>
+      </section>
+      <section class="exam-panel">
+        <h2>Later attempt</h2>
+        <p><a href="{% url 'practice:exam-report' comparison.after.attempt.attempt_id %}">{{ comparison.after.attempt.title }}</a></p>
+        <p class="exam-muted">{{ comparison.after.attempt.completed_at|slice:":16" }}</p>
+        <dl class="exam-kpi-grid">
+          <div><dt>Overall</dt><dd>{% if comparison.after.result.overall_band %}{{ comparison.after.result.overall_band|floatformat:1 }}{% else %}—{% endif %}</dd></div>
+          <div><dt>Answered</dt><dd>{{ comparison.after.result.answered_count }}</dd></div>
+          <div><dt>Unanswered</dt><dd>{{ comparison.after.result.unanswered_count }}</dd></div>
+          <div><dt>Incorrect</dt><dd>{{ comparison.after.result.incorrect_count }}</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <p class="exam-fineprint">Bands remain estimates for practice. A change of half a band is within the normal variation of a single mock examination.</p>
+  {% endif %}
+</div>
+{% endblock %}

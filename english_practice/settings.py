@@ -17,7 +17,11 @@ ALLOWED_HOSTS = [
 ]
 
 INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
     "django.contrib.sessions",
+    "django.contrib.messages",
     "django.contrib.staticfiles",
     "practice.apps.PracticeConfig",
 ]
@@ -28,6 +32,8 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -41,6 +47,8 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     }
@@ -51,7 +59,7 @@ WSGI_APPLICATION = "english_practice.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": DATA_DIR / "db.sqlite3",
+        "NAME": os.environ.get("DJANGO_DB_PATH", str(DATA_DIR / "db.sqlite3")),
     }
 }
 
@@ -67,6 +75,24 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = DATA_DIR / "media"
+
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/exams/"
+LOGOUT_REDIRECT_URL = "/"
+
+# Examination simulator. The simulator works fully without an AI provider:
+# objective sections are always graded, writing falls back to a clearly
+# labelled deterministic estimate, and speaking pronunciation stays
+# unassessed instead of being invented.
+EXAM_AI_ENABLED = os.environ.get("EXAM_AI_ENABLED", "1").lower() in {"1", "true", "yes", "on"}
+EXAM_AI_TIMEOUT = float(os.environ.get("EXAM_AI_TIMEOUT", "60"))
+EXAM_MAX_RECORDING_BYTES = int(os.environ.get("EXAM_MAX_RECORDING_BYTES", str(20 * 1024 * 1024)))
+EXAM_REQUIRE_AI_FOR_WRITING = os.environ.get(
+    "EXAM_REQUIRE_AI_FOR_WRITING", "0"
+).lower() in {"1", "true", "yes", "on"}
 
 STORAGES = {
     "default": {

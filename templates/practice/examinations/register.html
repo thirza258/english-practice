@@ -1,0 +1,29 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Create account · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-account-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell exam-shell-narrow">
+  <section class="exam-panel exam-account-panel">
+    <p class="exam-eyebrow">Optional account</p>
+    <h1>Create an account</h1>
+    <p>Keep your examination attempts, reports and analytics across devices. Your current session's anonymous attempts are attached to the account when you register.</p>
+    {% if form.non_field_errors %}<div class="exam-error">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" class="exam-form">
+      {% csrf_token %}
+      {% for field in form %}
+        <label class="exam-field">
+          <span>{{ field.label }}</span>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<small class="exam-error">{{ field.errors.0 }}</small>{% endif %}
+        </label>
+      {% endfor %}
+      <button type="submit" class="exam-button exam-button-primary exam-button-wide">Create account</button>
+    </form>
+    <p class="exam-fineprint">Already registered? <a href="{% url 'practice:login' %}">Sign in</a>. <a href="{% url 'practice:exam-centre' %}">Continue without an account</a>.</p>
+  </section>
+</div>
+{% endblock %}

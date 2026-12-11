@@ -1,0 +1,157 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}{{ definition.title }} · English Practice{% endblock %}
+{% block meta_description %}{{ definition.description }}{% endblock %}
+{% block body_class %}exam-definition-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell exam-shell-narrow">
+  <nav class="exam-breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'practice:exam-centre' %}">Examination centre</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ definition.title }}</span>
+  </nav>
+
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">{{ definition.get_exam_type_display }}</p>
+    <h1>{{ definition.title }}</h1>
+    <p class="exam-lede">{{ definition.description }}</p>
+    <ul class="exam-tag-row">
+      {% for skill in definition.skills %}<li>{{ skill|capfirst }}</li>{% endfor %}
+      <li>{{ definition.get_difficulty_display }}</li>
+      {% if definition.timing_enforced %}<li>Timed</li>{% endif %}
+      {% if definition.strict_navigation %}<li>Fixed section order</li>{% endif %}
+    </ul>
+  </header>
+
+  <div class="exam-two-column">
+    <section class="exam-panel" aria-labelledby="structure-title">
+      <h2 id="structure-title">Examination structure</h2>
+      <div class="exam-table-wrap">
+        <table class="exam-table exam-table-structure">
+          <thead><tr><th>Section</th><th>Time</th><th>Content</th></tr></thead>
+          <tbody>
+            {% for section in structure %}
+              <tr>
+                <td><strong>{{ section.title }}</strong><br><span class="exam-muted">{{ section.skill|capfirst }}</span></td>
+                <td>{{ section.duration_minutes }} min</td>
+                <td>
+                  {% if section.skill == "writing" %}
+                    {{ section.question_count }} task{{ section.question_count|pluralize }}
+                  {% elif section.skill == "speaking" %}
+                    3 parts · 11–14 minutes
+                  {% else %}
+                    {{ section.question_count }} questions
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3">{% if is_custom %}Choose your skills, question counts and durations in the configuration panel, then begin.{% else %}Structure is being prepared.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Rules and conduct</h3>
+      <ul class="exam-rule-list">
+        <li>Answers are saved to the server automatically as you work.</li>
+        <li>Section timers are authoritative: refreshing the page cannot extend them.</li>
+        <li>{% if definition.strict_navigation %}Sections follow a fixed order and earlier sections lock after you move forward.{% else %}You may move between sections before the examination ends.{% endif %}</li>
+        <li>Listening audio plays according to the policy: {{ definition.get_audio_policy_display|lower }}.</li>
+        <li>Answer keys, explanations and listening transcripts are withheld until results are released.</li>
+        <li>Writing and speaking are assessed against the four IELTS criteria; speaking pronunciation is reported as unassessed when no acoustic analysis is available.</li>
+      </ul>
+
+      <h3>Before you begin</h3>
+      <ul class="exam-rule-list">
+        <li>Use a desktop or laptop for the closest computer-delivered IELTS experience.</li>
+        <li>For Listening, use a browser with English speech synthesis enabled. The transcript stays hidden during the examination.</li>
+        <li>For Speaking, allow microphone access. In recorded mode, a transcript can also be typed or captured with your browser's speech recognition.</li>
+        <li>Keep this tab open. If the connection drops, answers already saved remain on the server and the page reconnects automatically.</li>
+      </ul>
+    </section>
+
+    <section class="exam-panel exam-start-panel" aria-labelledby="start-title">
+      <h2 id="start-title">Start this examination</h2>
+      <form method="post" action="{% url 'practice:exam-start' definition.slug %}" class="exam-form">
+        {% csrf_token %}
+        <fieldset class="exam-fieldset">
+          <legend>Examination mode</legend>
+          {% for mode in modes %}
+            <label class="exam-choice-card">
+              <input type="radio" name="mode" value="{{ mode.value }}" {% if mode.value == definition.mode %}checked{% endif %}>
+              <span>
+                <strong>{{ mode.label }}</strong>
+                <small>{{ mode.description }}</small>
+              </span>
+            </label>
+          {% endfor %}
+        </fieldset>
+
+        <label class="exam-field">
+          <span>Difficulty</span>
+          <select name="difficulty">
+            <option value="beginner" {% if definition.difficulty == "beginner" %}selected{% endif %}>Beginner</option>
+            <option value="intermediate" {% if definition.difficulty == "intermediate" %}selected{% endif %}>Intermediate</option>
+            <option value="advanced" {% if definition.difficulty == "advanced" %}selected{% endif %}>Advanced (Band 7–9 preparation)</option>
+          </select>
+          <small>Difficulty changes question selection and preparation emphasis; it does not change the IELTS scale.</small>
+        </label>
+
+        {% if "speaking" in definition.skills %}
+          <label class="exam-field">
+            <span>Speaking examination style</span>
+            <select name="speaking_mode">
+              <option value="recorded" {% if definition.speaking_mode == "recorded" %}selected{% endif %}>Recorded questions (works in any browser)</option>
+              <option value="live" {% if definition.speaking_mode == "live" %}selected{% endif %}>Live AI examiner (uses speech synthesis)</option>
+            </select>
+            <small>The recorded style is the fallback when live voice services are unavailable.</small>
+          </label>
+        {% endif %}
+
+        {% if is_custom %}
+          <fieldset class="exam-fieldset">
+            <legend>Custom configuration</legend>
+            <label class="exam-field">
+              <span>Reading and Writing variant</span>
+              <select name="variant">
+                <option value="academic">Academic</option>
+                <option value="general_training">General Training</option>
+              </select>
+            </label>
+            <fieldset class="exam-fieldset exam-fieldset-inner">
+              <legend>Skills</legend>
+              <label class="exam-check"><input type="checkbox" name="skills" value="listening" checked> Listening</label>
+              <label class="exam-check"><input type="checkbox" name="skills" value="reading" checked> Reading</label>
+              <label class="exam-check"><input type="checkbox" name="skills" value="writing" checked> Writing</label>
+              <label class="exam-check"><input type="checkbox" name="skills" value="speaking" checked> Speaking</label>
+            </fieldset>
+            <div class="exam-field-grid">
+              <label class="exam-field"><span>Listening questions</span><input type="number" name="count_listening" value="10" min="0" max="40"></label>
+              <label class="exam-field"><span>Listening minutes</span><input type="number" name="duration_listening" value="10" min="1" max="60"></label>
+              <label class="exam-field"><span>Reading questions</span><input type="number" name="count_reading" value="10" min="0" max="40"></label>
+              <label class="exam-field"><span>Reading minutes</span><input type="number" name="duration_reading" value="15" min="1" max="90"></label>
+              <label class="exam-field"><span>Writing tasks</span><input type="number" name="count_writing" value="2" min="0" max="2"></label>
+              <label class="exam-field"><span>Writing minutes</span><input type="number" name="duration_writing" value="40" min="5" max="90"></label>
+              <label class="exam-field"><span>Speaking questions</span><input type="number" name="count_speaking" value="1" min="0" max="1"></label>
+              <label class="exam-field"><span>Speaking minutes</span><input type="number" name="duration_speaking" value="10" min="3" max="30"></label>
+            </div>
+            <label class="exam-check"><input type="checkbox" name="navigation" value="strict"> Lock sections in order</label>
+            <label class="exam-check"><input type="checkbox" name="timing" checked> Enforce section timing</label>
+          </fieldset>
+        {% endif %}
+
+        <button type="submit" class="exam-button exam-button-primary exam-button-wide">
+          Begin examination
+        </button>
+        <p class="exam-fineprint">
+          By starting, you agree that this is practice material and not an official IELTS examination.
+          {% if not user.is_authenticated %}
+            <a href="{% url 'practice:login' %}?next={{ request.path|urlencode }}">Sign in</a> first to keep this attempt in cross-device history.
+          {% endif %}
+        </p>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

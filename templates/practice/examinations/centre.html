@@ -1,0 +1,225 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}IELTS Examination Centre · English Practice{% endblock %}
+{% block body_class %}exam-centre-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <section class="exam-hero">
+    <div class="exam-hero-copy">
+      <p class="exam-eyebrow">Full examination simulator</p>
+      <h1>Take a complete IELTS-style mock examination.</h1>
+      <p class="exam-lede">
+        Four skills. Realistic section timing. Server-saved answers. Automatic objective
+        grading, AI-assisted writing and speaking feedback, and a report that explains
+        exactly where the marks went.
+      </p>
+      <div class="exam-hero-actions">
+        {% if recommended %}
+          <a class="exam-button exam-button-primary" href="{% url 'practice:exam-definition' recommended.slug %}">
+            View recommended exam
+          </a>
+        {% endif %}
+        {% if resumable %}
+          <a class="exam-button" href="{% url 'practice:exam-runner' resumable.pk %}">Resume exam in progress</a>
+        {% endif %}
+        <a class="exam-button exam-button-quiet" href="#exam-catalogue">Browse all examinations</a>
+      </div>
+      <p class="exam-fineprint">
+        Results are estimates for preparation, not official IELTS scores. Accounts are optional;
+        sign in to keep history across devices.
+      </p>
+    </div>
+    <aside class="exam-hero-panel" aria-label="Your examination performance">
+      <h2>Your examination record</h2>
+      <dl class="exam-stat-grid">
+        <div><dt>Attempts</dt><dd>{{ dashboard.attempt_count }}</dd></div>
+        <div><dt>Best overall</dt><dd>{% if dashboard.best_overall %}{{ dashboard.best_overall|floatformat:1 }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Average</dt><dd>{% if dashboard.average_overall %}{{ dashboard.average_overall|floatformat:1 }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Exam streak</dt><dd>{{ dashboard.streak }} day{{ dashboard.streak|pluralize }}</dd></div>
+      </dl>
+      {% if dashboard.latest %}
+        <div class="exam-latest-result">
+          <p class="exam-label">Last examination</p>
+          <p class="exam-latest-title">{{ dashboard.latest.definition.title }}</p>
+          <p class="exam-latest-band">
+            {% if dashboard.latest.overall_band %}Band {{ dashboard.latest.overall_band|floatformat:1 }}{% else %}Assessment pending{% endif %}
+          </p>
+          <a href="{% url 'practice:exam-report' dashboard.latest.pk %}">Open the last report</a>
+        </div>
+      {% else %}
+        <p class="exam-empty-note">Your first completed examination will appear here with a full report.</p>
+      {% endif %}
+      {% if dashboard.weakness %}
+        <div class="exam-weakness">
+          <p class="exam-label">Current focus</p>
+          <p>{{ dashboard.weakness.message }}</p>
+          {% if dashboard.latest %}
+            <a href="{% url 'practice:exam-report' dashboard.latest.pk %}">Open the improvement plan</a>
+          {% elif dashboard.recommended_practice %}
+            <a href="{{ dashboard.recommended_practice.links.exam_centre }}">Build an improvement plan</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </aside>
+  </section>
+
+  {% if dashboard.skill_progression %}
+  <section class="exam-section" aria-labelledby="progression-summary-title">
+    <div class="exam-section-heading">
+      <div>
+        <p class="exam-eyebrow">Progress</p>
+        <h2 id="progression-summary-title">Skill progression</h2>
+      </div>
+      <a href="{% url 'practice:exam-analytics' %}">Open full analytics</a>
+    </div>
+    <div class="exam-table-wrap">
+      <table class="exam-table">
+        <thead><tr><th>Attempt</th><th>Date</th><th>Listening</th><th>Reading</th><th>Writing</th><th>Speaking</th><th>Overall</th></tr></thead>
+        <tbody>
+          {% for row in dashboard.skill_progression %}
+            <tr>
+              <td><a href="{% url 'practice:exam-report' row.attempt_id %}">View report</a></td>
+              <td>{{ row.date|slice:":10" }}</td>
+              <td>{% if row.bands.listening %}{{ row.bands.listening|floatformat:1 }}{% else %}—{% endif %}</td>
+              <td>{% if row.bands.reading %}{{ row.bands.reading|floatformat:1 }}{% else %}—{% endif %}</td>
+              <td>{% if row.bands.writing %}{{ row.bands.writing|floatformat:1 }}{% else %}—{% endif %}</td>
+              <td>{% if row.bands.speaking %}{{ row.bands.speaking|floatformat:1 }}{% else %}—{% endif %}</td>
+              <td><strong>{% if row.overall %}{{ row.overall|floatformat:1 }}{% else %}—{% endif %}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+
+  <section id="exam-catalogue" class="exam-section" aria-labelledby="full-exams-title">
+    <div class="exam-section-heading">
+      <div>
+        <p class="exam-eyebrow">Complete examinations</p>
+        <h2 id="full-exams-title">Full mock tests</h2>
+      </div>
+      <p>Listening, Reading, Writing and Speaking in one coordinated session.</p>
+    </div>
+    <div class="exam-card-grid">
+      {% for definition in full_exams %}
+        <article class="exam-card {% if definition.is_recommended %}is-recommended{% endif %}">
+          {% if definition.is_recommended %}<p class="exam-card-badge">Recommended</p>{% endif %}
+          <h3><a href="{% url 'practice:exam-definition' definition.slug %}">{{ definition.title }}</a></h3>
+          <p>{{ definition.description }}</p>
+          <dl class="exam-meta-list">
+            <div><dt>Duration</dt><dd>≈ {{ definition.duration_minutes }} min</dd></div>
+            <div><dt>Skills</dt><dd>{{ definition.skills|length }}</dd></div>
+            <div><dt>Questions</dt><dd>40 + 40 + 2 tasks</dd></div>
+          </dl>
+          <ul class="exam-skill-pills" aria-label="Skills included">
+            {% for skill in definition.skills %}<li>{{ skill|capfirst }}</li>{% endfor %}
+          </ul>
+          <a class="exam-button" href="{% url 'practice:exam-definition' definition.slug %}">Examination details</a>
+        </article>
+      {% empty %}
+        <p>No full examinations are published yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="exam-section" aria-labelledby="single-exams-title">
+    <div class="exam-section-heading">
+      <div>
+        <p class="exam-eyebrow">Focused practice</p>
+        <h2 id="single-exams-title">Single-skill examinations</h2>
+      </div>
+      <p>One complete skill examination, with the same scoring and review.</p>
+    </div>
+    <div class="exam-card-grid exam-card-grid-compact">
+      {% for definition in single_exams %}
+        <article class="exam-card exam-card-small">
+          <p class="exam-card-kicker">{{ definition.skill|capfirst|default:"Skill" }}</p>
+          <h3><a href="{% url 'practice:exam-definition' definition.slug %}">{{ definition.title }}</a></h3>
+          <p>{{ definition.description }}</p>
+          <p class="exam-meta-inline">
+            {% if definition.slug == "custom-exam" %}
+              Choose skills, questions and duration
+            {% else %}
+              {{ definition.duration_minutes }} min ·
+              {% for item in definition.section_config %}{{ item.question_count }} {{ item.skill }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% endif %}
+          </p>
+          <a class="exam-button exam-button-small" href="{% url 'practice:exam-definition' definition.slug %}">Open</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="exam-section exam-section-split">
+    <div>
+      <div class="exam-section-heading">
+        <div>
+          <p class="exam-eyebrow">Diagnose first</p>
+          <h2>Diagnostic examination</h2>
+        </div>
+      </div>
+      {% for definition in diagnostic_exams %}
+        <article class="exam-card exam-card-horizontal">
+          <div>
+            <h3><a href="{% url 'practice:exam-definition' definition.slug %}">{{ definition.title }}</a></h3>
+            <p>{{ definition.description }}</p>
+          </div>
+          <a class="exam-button exam-button-small" href="{% url 'practice:exam-definition' definition.slug %}">Start diagnosis</a>
+        </article>
+      {% endfor %}
+    </div>
+    <div>
+      <div class="exam-section-heading">
+        <div>
+          <p class="exam-eyebrow">Build your own</p>
+          <h2>Custom examination</h2>
+        </div>
+      </div>
+      {% for definition in custom_exams %}
+        <article class="exam-card exam-card-horizontal">
+          <div>
+            <h3><a href="{% url 'practice:exam-definition' definition.slug %}">{{ definition.title }}</a></h3>
+            <p>{{ definition.description }}</p>
+          </div>
+          <a class="exam-button exam-button-small" href="{% url 'practice:exam-definition' definition.slug %}">Configure</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="exam-section" aria-labelledby="recent-exams-title">
+    <div class="exam-section-heading">
+      <div>
+        <p class="exam-eyebrow">History</p>
+        <h2 id="recent-exams-title">Recent attempts</h2>
+      </div>
+      <a href="{% url 'practice:exam-history' %}">View all history</a>
+    </div>
+    {% if dashboard.attempts %}
+      <div class="exam-table-wrap">
+        <table class="exam-table">
+          <thead>
+            <tr><th>Examination</th><th>Attempt</th><th>Completed</th><th>Overall</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for attempt in dashboard.attempts|slice:":6" %}
+              <tr>
+                <td>{{ attempt.definition.title }}</td>
+                <td>#{{ attempt.attempt_number }}</td>
+                <td>{{ attempt.completed_at|date:"j M Y, H:i" }}</td>
+                <td>{% if attempt.overall_band %}{{ attempt.overall_band|floatformat:1 }}{% else %}—{% endif %}</td>
+                <td><span class="exam-status exam-status-{{ attempt.scoring_status }}">{{ attempt.get_scoring_status_display }}</span></td>
+                <td><a href="{% url 'practice:exam-report' attempt.pk %}">Report</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="exam-empty-note">No completed examinations yet. Choose a full mock or start with the diagnostic.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

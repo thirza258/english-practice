@@ -1,0 +1,68 @@
+{% load static %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <link rel="icon" href="{% static 'practice/favicon.svg' %}" type="image/svg+xml">
+    <title>{% block title %}IELTS Examinations · English Practice{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Full-length IELTS-style mock examinations with realistic timing, automatic grading and detailed reports.{% endblock %}">
+    <meta name="robots" content="{% block robots %}index,follow{% endblock %}">
+    {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+    <link rel="stylesheet" href="{% static 'practice/exam.css' %}">
+    {% block head_extra %}{% endblock %}
+  </head>
+  <body class="exam-site {% block body_class %}{% endblock %}">
+    <a class="exam-skip" href="#exam-main">Skip to main content</a>
+    <header class="exam-site-header">
+      <div class="exam-site-header-inner">
+        <a class="exam-brand" href="{% url 'practice:exam-centre' %}">
+          <span class="exam-brand-mark" aria-hidden="true">EP</span>
+          <span class="exam-brand-text">
+            <strong>English Practice</strong>
+            <small>Examination centre</small>
+          </span>
+        </a>
+        <nav class="exam-site-nav" aria-label="Examination navigation">
+          <a href="{% url 'practice:exam-centre' %}">Exams</a>
+          <a href="{% url 'practice:exam-history' %}">History</a>
+          <a href="{% url 'practice:exam-analytics' %}">Analytics</a>
+          <a href="{% url 'practice:courses' %}">Courses</a>
+        </nav>
+        <div class="exam-account-nav">
+          {% if user.is_authenticated %}
+            <span class="exam-user">{{ user.get_username }}</span>
+            <form method="post" action="{% url 'practice:logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="exam-link-button">Sign out</button>
+            </form>
+          {% else %}
+            <a href="{% url 'practice:login' %}">Sign in</a>
+            <a class="exam-button exam-button-small" href="{% url 'practice:register' %}">Create account</a>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    <main id="exam-main" class="exam-main {% block main_class %}{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="exam-site-footer">
+      <div class="exam-site-footer-inner">
+        <p>
+          <strong>Estimated practice results.</strong> English Practice mock examinations use
+          original IELTS-style material. They are not official IELTS tests, and reported bands
+          are estimates for preparation only.
+        </p>
+        <p class="exam-footer-links">
+          <a href="{% url 'practice:landing' %}">Practice home</a>
+          <a href="{% url 'practice:privacy-policy' %}">Privacy</a>
+          <a href="{% url 'practice:terms-of-service' %}">Terms</a>
+        </p>
+      </div>
+    </footer>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

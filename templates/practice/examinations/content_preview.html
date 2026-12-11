@@ -1,0 +1,105 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Preview {{ definition.title }} v{{ version.version_number }}{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-content-preview-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <nav class="exam-breadcrumb">
+    <a href="{% url 'practice:exam-content-manage' %}">Content management</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Preview</span>
+  </nav>
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">Staff preview · answer key visible</p>
+    <h1>{{ definition.title }} · version {{ version.version_number }}</h1>
+    <p class="exam-muted">Status {{ version.status }} · checksum {{ version.checksum|slice:":16" }} · {{ sections|length }} sections</p>
+    <div class="exam-hero-actions">
+      <a class="exam-button exam-button-quiet" href="/admin/practice/examversion/{{ version.pk }}/change/">Edit in admin</a>
+      <a class="exam-button exam-button-quiet" href="{% url 'practice:exam-content-manage' %}">Back to management</a>
+    </div>
+  </header>
+
+  {% if validation.errors %}
+    <section class="exam-notice is-warning">
+      <h2>Validation errors</h2>
+      <ul>{% for error in validation.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if validation.warnings %}
+    <section class="exam-notice">
+      <h2>Warnings</h2>
+      <ul>{% for warning in validation.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+
+  {% for section in sections %}
+    <section class="exam-panel">
+      <header>
+        <p class="exam-eyebrow">{{ section.skill|capfirst }} · {{ section.duration_minutes }} minutes</p>
+        <h2>{{ section.title }}</h2>
+        <p class="exam-muted">{{ section.instructions }}</p>
+      </header>
+
+      {% for passage in section.passages %}
+        <article class="exam-preview-passage">
+          <h3>{{ passage.title }}</h3>
+          <p class="exam-transcript-text">{{ passage.body|linebreaksbr }}</p>
+          {% for group in passage.groups %}
+            {% include "practice/examinations/content_preview_group.html" with group=group %}
+          {% endfor %}
+        </article>
+      {% endfor %}
+
+      {% for group in section.groups %}
+        {% include "practice/examinations/content_preview_group.html" with group=group %}
+        {% if group.content.transcript %}
+          <details class="exam-inline-review">
+            <summary>Listening transcript</summary>
+            <p class="exam-transcript-text">{{ group.content.transcript|linebreaksbr }}</p>
+          </details>
+        {% endif %}
+      {% endfor %}
+
+      {% if section.content.tasks %}
+        <h3>Writing tasks</h3>
+        {% for task in section.content.tasks %}
+          <article class="exam-review-question">
+            <h4>Task {{ task.task_number }} · {{ task.kind }} · {{ task.title }}</h4>
+            <p>{{ task.prompt|linebreaksbr }}</p>
+            <p class="exam-muted">Minimum {{ task.min_words }} words · {{ task.suggested_minutes }} minutes</p>
+            {% if task.visual %}
+              <p>Visual: {{ task.visual.type }} · {{ task.visual.title }} · unit {{ task.visual.unit }}</p>
+              <p><strong>Categories:</strong> {{ task.visual.labels|join:", " }}</p>
+              <ul>{% for series in task.visual.series %}<li>{{ series.name }}: {{ series.values|join:", " }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if task.model_notes %}<p class="exam-assessment-notes"><strong>Examiner notes:</strong> {{ task.model_notes }}</p>{% endif %}
+          </article>
+        {% endfor %}
+      {% endif %}
+
+      {% if section.content.parts %}
+        <h3>Speaking parts</h3>
+        {% for part in section.content.parts %}
+          <article class="exam-review-question">
+            <h4>Part {{ part.part }} · {{ part.title }}</h4>
+            <p class="exam-muted">{{ part.instructions }}</p>
+            {% if part.cue_card %}
+              <p><strong>{{ part.cue_card.topic }}</strong></p>
+              <ul>{% for bullet in part.cue_card.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+            {% endif %}
+            <ul>
+              {% for question in part.questions %}
+                <li>{{ question.text }}
+                  {% if question.follow_ups %}<br><span class="exam-muted">Follow-ups: {{ question.follow_ups|join:" · " }}</span>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endfor %}
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

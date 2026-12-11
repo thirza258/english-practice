@@ -804,3 +804,26 @@ class SpeakingSubmission(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+
+# The examination domain lives in ``practice.examinations.models``. Importing it
+# here registers its models with Django under the existing ``practice`` app, so
+# no second app, database, or migration history is introduced.
+from .examinations.models import (  # noqa: E402,F401
+    ExamAssessment,
+    ExamAttempt,
+    ExamAudioEvent,
+    ExamDefinition,
+    ExamMistake,
+    ExamPassage,
+    ExamQuestion,
+    ExamQuestionGroup,
+    ExamReport,
+    ExamResponse,
+    ExamResult,
+    ExamSection,
+    ExamSectionAttempt,
+    ExamSpeakingRecording,
+    ExamVersion,
+    ExamWritingSubmission,
+)
+

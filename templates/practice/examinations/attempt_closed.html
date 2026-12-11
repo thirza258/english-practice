@@ -1,0 +1,17 @@
+{% extends "practice/examinations/base_exam.html" %}
+{% block title %}Examination closed · English Practice{% endblock %}
+{% block content %}
+<div class="exam-shell exam-shell-narrow">
+  <section class="exam-panel exam-message-panel">
+    <p class="exam-eyebrow">Examination closed</p>
+    <h1>This attempt can no longer be resumed</h1>
+    <p>The attempt is marked <strong>{{ attempt.get_status_display }}</strong>. Completed attempts keep their permanent report. If you believe this is wrong, start a new attempt from the examination centre.</p>
+    <div class="exam-hero-actions">
+      {% if attempt.status == "completed" %}
+        <a class="exam-button exam-button-primary" href="{% url 'practice:exam-report' attempt.pk %}">Open report</a>
+      {% endif %}
+      <a class="exam-button" href="{% url 'practice:exam-centre' %}">Examination centre</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

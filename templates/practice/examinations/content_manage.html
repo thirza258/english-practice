@@ -1,0 +1,78 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Content management · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-content-manage-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell">
+  <header class="exam-page-header">
+    <p class="exam-eyebrow">Staff tools</p>
+    <h1>Examination content management</h1>
+    <p class="exam-lede">Validate, publish, retire and audit versioned content. Published versions are immutable; create a new version to change content.</p>
+    <div class="exam-hero-actions">
+      <a class="exam-button" href="/admin/">Open Django admin</a>
+      <a class="exam-button exam-button-quiet" href="{% url 'practice:exam-centre' %}">Examination centre</a>
+    </div>
+  </header>
+
+  {% if error %}<p class="exam-error">{{ error }}</p>{% endif %}
+
+  <section class="exam-panel">
+    <h2>Versions</h2>
+    <div class="exam-table-wrap">
+      <table class="exam-table">
+        <thead>
+          <tr><th>Definition</th><th>Version</th><th>Status</th><th>Validation</th><th>Usage</th><th>Published</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>{{ row.definition.title }}<br><span class="exam-muted">{{ row.definition.slug }}</span></td>
+              <td>v{{ row.version.version_number }}</td>
+              <td><span class="exam-status exam-status-{{ row.status }}">{{ row.status|capfirst }}</span></td>
+              <td>
+                {% if row.validation.valid %}
+                  <span class="exam-ok">Valid</span>
+                {% elif row.validation %}
+                  <span class="exam-error-text">{{ row.validation.errors|length }} error(s)</span>
+                {% else %}
+                  <span class="exam-muted">Not checked</span>
+                {% endif %}
+                {% if row.validation.warnings %}<br><span class="exam-muted">{{ row.validation.warnings|length }} warning(s)</span>{% endif %}
+              </td>
+              <td>{{ row.usage.used_questions }} used · {{ row.usage.duplicates|length }} duplicate prompt(s)</td>
+              <td>{{ row.published_at|date:"j M Y H:i"|default:"—" }}</td>
+              <td>
+                <form method="post" class="exam-inline-actions">
+                  {% csrf_token %}
+                  <input type="hidden" name="version" value="{{ row.version.pk }}">
+                  <button type="submit" name="action" value="validate" class="exam-link-button">Validate</button>
+                  <button type="submit" name="action" value="publish" class="exam-link-button" {% if row.status == "published" or row.status == "retired" %}disabled{% endif %}>Publish</button>
+                  <button type="submit" name="action" value="retire" class="exam-link-button" {% if row.status != "published" %}disabled{% endif %}>Retire</button>
+                  <button type="submit" name="action" value="unpublish" class="exam-link-button" {% if not row.definition.is_published %}disabled{% endif %}>Unpublish exam</button>
+                </form>
+                <a class="exam-small-link" href="{% url 'practice:exam-content-preview' row.version.pk %}">Preview</a>
+                <a class="exam-small-link" href="/admin/practice/examversion/{{ row.version.pk }}/change/">Edit draft</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7">No content versions found. Run <code>python manage.py sync_exam_content</code>.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="exam-panel">
+    <h2>Management workflow</h2>
+    <ol class="exam-plain-list">
+      <li>Create or edit a draft version in Django admin. Content is relational: sections, passages, question groups, questions and answer specifications.</li>
+      <li>Validate the draft. The validator checks question counts, numbering, supported types, options, answer keys, word limits, audio transcripts, writing tasks and speaking parts.</li>
+      <li>Publish. A checksum and immutable JSON snapshot are generated; every attempt pins that snapshot.</li>
+      <li>Audit usage and duplicate prompts here. Import a new package with <code>python manage.py import_exam_content package.json</code>; refresh bundled content with <code>python manage.py sync_exam_content</code>.</li>
+      <li>Existing attempts never change when content changes. Question edits after publication are blocked at the model layer.</li>
+    </ol>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "practice/examinations/base_exam.html" %}
+
+{% block title %}Sign in · English Practice{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block body_class %}exam-account-page{% endblock %}
+
+{% block content %}
+<div class="exam-shell exam-shell-narrow">
+  <section class="exam-panel exam-account-panel">
+    <p class="exam-eyebrow">Optional account</p>
+    <h1>Sign in</h1>
+    <p>An account keeps examination history, reports and analytics across devices. You can take examinations without one; anonymous attempts belong to this browser session and are claimed when you sign in.</p>
+    {% if form.non_field_errors %}<div class="exam-error">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" class="exam-form">
+      {% csrf_token %}
+      <label class="exam-field"><span>Username</span>{{ form.username }}{% if form.username.errors %}<small class="exam-error">{{ form.username.errors.0 }}</small>{% endif %}</label>
+      <label class="exam-field"><span>Password</span>{{ form.password }}{% if form.password.errors %}<small class="exam-error">{{ form.password.errors.0 }}</small>{% endif %}</label>
+      <button type="submit" class="exam-button exam-button-primary exam-button-wide">Sign in</button>
+    </form>
+    <p class="exam-fineprint">No account? <a href="{% url 'practice:register' %}">Create one</a>. <a href="{% url 'practice:exam-centre' %}">Continue without signing in</a>.</p>
+  </section>
+</div>
+{% endblock %}
